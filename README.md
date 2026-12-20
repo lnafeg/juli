@@ -1,36 +1,44 @@
-# Goddess Juli (`@JuliBr4tty`) — Editorial Landing
+# Goddess Juli (`@JuliBr4tty`) — Sitio Oficial y Sistema de Reservas
 
-Landing page estática de alta conversión construida con **Next.js (App Router, `output: "export"`)**, **TypeScript**, **Tailwind CSS** y **Framer Motion**.
+Aplicación web construida con **Next.js 15 (App Router, `output: "export"`)**, **Tailwind CSS**, **Cloudflare Pages Functions** y **Cloudflare D1** para el sistema de agenda, verificación criptográfica de webhooks de Throne, acceso post-pago y panel de administración.
 
-## Desarrollo local
+## Stack y rutas
+
+- **Frontend estático (`out/`):**
+  - `/` — Landing principal (tributo inicial `In1tial — 30,85 €` con conversión orientativa, reglas/límites, servicios, agenda semanal `#reservas`, galería de 2 fotos únicas, canales oficiales).
+  - `/mi-acceso/` — Registro post-pago (solo tras reserva confirmada) vía enlace mágico por email o Passkey (WebAuthn), perfil mínimo y borrado inmediato de cuenta y datos.
+  - `/admin/` — Panel de Juli protegido por **Cloudflare Access** (editor visual semanal de días/horas/cupos por intervalo, modo viaje/zona horaria fuera de Argentina, tipos de sesión + artículos Throne, excepciones por fecha, gestión de reservas y revisión manual).
+  - `/privacidad/`, `/terminos/`, `/salida/` — Páginas legales (con placeholders claramente marcados) y salida neutra del gate `+18`.
+- **Backend (`/functions/api/**` + `src/server/**`):**
+  - `GET /api/availability` — Disponibilidad semanal en hora Argentina (`America/Argentina/Buenos_Aires`) y UTC, sin exponer datos de terceros.
+  - `POST /api/bookings` — Apartado atómico por 15 min (transacción D1 contra sobreventa), Turnstile y rate limiting.
+  - `GET /api/bookings/:id` — Estado de reserva protegido por `X-Booking-Token`.
+  - `POST /api/webhooks/throne` — Verificación **Ed25519** sobre `timestamp + "." + rawBody`, ventana anti-replay, idempotencia por `event_id`, validación estricta de código + artículo + importe + moneda y derivación a `manual_review` ante cualquier discrepancia.
+  - `POST/GET /api/account/magic-link`, `POST /api/account/passkey`, `GET/PATCH/DELETE /api/account/me`, `POST /api/account/logout`.
+  - `GET /api/admin/overview`, `GET/PATCH /api/admin/settings`, `POST/PATCH /api/admin/session-types`, `POST/PATCH/DELETE /api/admin/templates`, `POST/DELETE /api/admin/exceptions`, `PATCH /api/admin/bookings/:id`, `POST /api/admin/outbox/retry`.
+  - `GET /api/currency` — Tipos de cambio orientativos cacheados en Edge con fallback estático.
+
+## Configuración local
+
+1. Copiá `.env.example` a `.env.local` (variables `NEXT_PUBLIC_*`) y `.dev.vars` (variables de Pages Functions). Nunca subas secretos al repositorio.
+2. Aplicá las migraciones D1 locales:
+
+```bash
+npx wrangler d1 migrations apply goddess-juli-db --local
+```
+
+3. Compilá y ejecutá en local:
 
 ```bash
 npm install
-npm run dev
-```
-
-Validación completa (tipos, invariantes y exportación estática en `out/`):
-
-```bash
 npm run typecheck
 npm test
 npm run build
+npx wrangler pages dev out --d1 DB=goddess-juli-db
 ```
 
-## Cómo actualizar fotos, textos o enlaces
+## Seguridad y operación
 
-Todo el contenido, enlaces oficiales y rutas de fotografías están centralizados en `src/data/site.ts`:
-
-- **Fotografías:** Reemplaza los archivos dentro de `public/images/` conservando el nombre (`portrait-wine.jpg`, `luxury-heels.jpg`, `obsidian-boots.jpg`, `tribute-wallet.jpg`, `golden-key.jpg`, `leather-boots.jpg`, `presencial-sub.jpg`, `og-cover.jpg`) o ajusta el objeto `MEDIA` en `src/data/site.ts`.
-- **Enlaces oficiales:** Configurados en `LINKS` y `CHANNELS` (`Throne`, `Telegram`, `X`).
-- **Movimiento accesible:** Respeta `prefers-reduced-motion` automáticamente y ofrece un control manual en el pie de página.
-
-## Despliegue
-
-### Cloudflare Pages (recomendado — rama `dev` para previews)
-- **Build command:** `npm run build`
-- **Build output directory:** `out`
-- **Preview en rama `dev`:** cada despliegue en `dev` publica su URL de preview independiente antes de pasar a `main`.
-
-### Vercel
-- Conecta el repositorio en Vercel (framework preset **Next.js**); el proyecto exporta estáticamente sin backend ni secretos requeridos.
+- **Patrón Outbox:** Los avisos por Telegram Bot (sin PII innecesaria) y enlaces mágicos por Resend se persisten en `notification_outbox` con reintentos exponenciales; un error de red jamás revierte una reserva confirmada.
+- **Hashes únicamente:** Códigos de reserva (`GJ-XXXXXXXX`), enlaces mágicos, sesiones y desafíos WebAuthn se guardan exclusivamente como hashes SHA-256.
+- **Despliegue:** Trabajar en la rama `dev` y validar previews en Cloudflare Pages antes de aprobar un paso a producción.

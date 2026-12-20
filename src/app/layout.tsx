@@ -43,7 +43,7 @@ export const metadata: Metadata = {
         url: "/images/og-cover.jpg",
         width: 1200,
         height: 630,
-        alt: "Goddess Juli — Real Goddess, Spoil Me",
+        alt: "Goddess Juli — Findom argentina, tributos en Throne y agenda de sesiones",
       },
     ],
   },

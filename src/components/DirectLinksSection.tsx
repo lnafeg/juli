@@ -1,14 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { motion } from "framer-motion";
+import React from "react";
 import { ArrowUpRight, AtSign, Crown, Send } from "lucide-react";
 import { CHANNELS } from "@/data/site";
-import {
-  MASK_REVEAL_VARIANTS,
-  STAGE_SPRING,
-  VIEWPORT_ONCE,
-} from "@/lib/motion";
 
 const CHANNEL_ICONS = {
   throne: Crown,
@@ -17,117 +11,82 @@ const CHANNEL_ICONS = {
 } as const;
 
 export function DirectLinksSection() {
-  const [hoveredId, setHoveredId] = useState<string | null>(null);
-
   return (
     <section
-      id="enlaces"
-      className="relative border-t hairline-subtle bg-void py-24 sm:py-32"
+      id="canales"
+      className="relative border-t hairline-subtle bg-void py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
-        <motion.div
-          initial="hidden"
-          whileInView="visible"
-          viewport={VIEWPORT_ONCE}
-          className="max-w-2xl"
-        >
-          <motion.p
-            variants={MASK_REVEAL_VARIANTS}
-            custom={0}
-            className="text-xs font-medium uppercase tracking-[0.28em] text-gold"
-          >
+        <div className="max-w-2xl">
+          <h2 className="font-display text-3xl font-medium tracking-tight text-ivory sm:text-5xl">
             Canales oficiales
-          </motion.p>
-          <motion.h2
-            variants={MASK_REVEAL_VARIANTS}
-            custom={0.08}
-            className="mt-4 font-display text-4xl font-medium tracking-tight text-ivory sm:text-5xl lg:text-6xl"
-          >
-            Acceso directo
-          </motion.h2>
-          <motion.p
-            variants={MASK_REVEAL_VARIANTS}
-            custom={0.14}
-            className="mt-4 text-sm leading-relaxed text-mist sm:text-base"
-          >
-            Estos son mis únicos perfiles oficiales. Empezá siempre por Throne
-            si esperás una respuesta mía.
-          </motion.p>
-        </motion.div>
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-mist sm:text-base">
+            Respetá el orden: primero Throne, después Telegram con comprobante.
+            Cualquier otra cuenta fuera de estos tres usuarios es falsa.
+          </p>
+        </div>
 
-        <div
-          className="mt-12 divide-y divide-white/10 border-y hairline-gold"
-          onMouseLeave={() => setHoveredId(null)}
-        >
+        <div className="mt-10 divide-y divide-white/10 border-y hairline-gold">
           {CHANNELS.map((channel) => {
             const Icon = CHANNEL_ICONS[channel.id];
-            const isActive = hoveredId === channel.id;
 
             return (
-              <a
+              <div
                 key={channel.id}
-                href={channel.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onMouseEnter={() => setHoveredId(channel.id)}
-                onFocus={() => setHoveredId(channel.id)}
-                onBlur={() => setHoveredId(null)}
-                className="group relative grid grid-cols-1 items-center gap-6 px-4 py-8 transition-colors duration-200 sm:px-7 md:grid-cols-12"
+                className="grid grid-cols-1 items-center gap-5 px-4 py-7 transition-colors duration-200 hover:bg-surface/75 sm:px-6 md:grid-cols-12"
               >
-                {isActive && (
-                  <motion.span
-                    layoutId="channel-row-highlight"
-                    transition={STAGE_SPRING}
-                    aria-hidden="true"
-                    className="pointer-events-none absolute inset-0 bg-surface/90"
-                  />
-                )}
-
-                <div className="relative z-10 flex items-center gap-4 md:col-span-5">
+                <div className="flex items-center gap-4 md:col-span-5">
                   <span
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center border transition-colors duration-200 ${
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center border ${
                       channel.primary
                         ? "border-crimson-bright bg-crimson text-white"
-                        : "hairline-gold bg-surface text-gold group-hover:border-gold"
+                        : "hairline-gold bg-surface text-gold"
                     }`}
                   >
                     <Icon className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
                   </span>
 
                   <div>
-                    <p className="text-[11px] font-medium uppercase tracking-[0.22em] text-gold">
-                      {channel.eyebrow}
+                    <p className="text-xs font-medium uppercase tracking-[0.16em] text-gold">
+                      {channel.stepTag}
                     </p>
-                    <h3 className="mt-1 font-display text-3xl font-medium text-ivory sm:text-4xl">
+                    <h3 className="mt-1 font-display text-2xl font-medium text-ivory sm:text-3xl">
                       {channel.name}
                     </h3>
-                    <p className="mt-0.5 text-xs tracking-wide text-mist">
+                    <p className="mt-0.5 font-mono text-xs text-mist">
                       {channel.handle}
                     </p>
                   </div>
                 </div>
 
-                <p className="relative z-10 text-sm leading-relaxed text-mist md:col-span-4">
-                  {channel.description}
-                </p>
+                <div className="md:col-span-4">
+                  <p className="text-sm leading-relaxed text-mist">
+                    {channel.description}
+                  </p>
+                  {channel.conditionNote && (
+                    <p className="mt-2 border-l-2 border-gold/60 pl-3 text-xs font-medium text-ivory">
+                      {channel.conditionNote}
+                    </p>
+                  )}
+                </div>
 
-                <div className="relative z-10 flex items-center md:col-span-3 md:justify-end">
-                  <span
-                    className={`inline-flex min-h-[46px] items-center gap-2 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.15em] transition-colors duration-200 ${
+                <div className="flex items-center md:col-span-3 md:justify-end">
+                  <a
+                    href={channel.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={`inline-flex min-h-[46px] w-full items-center justify-center gap-2 px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.14em] transition-colors duration-200 md:w-auto ${
                       channel.primary
-                        ? "bg-crimson text-white group-hover:bg-[#dc1e63]"
-                        : "border hairline-subtle text-ivory group-hover:border-gold group-hover:text-gold"
+                        ? "bg-crimson text-white hover:bg-[#dc1e63]"
+                        : "border hairline-subtle text-ivory hover:border-gold hover:text-gold"
                     }`}
                   >
                     <span>{channel.ctaLabel}</span>
-                    <ArrowUpRight
-                      className="h-4 w-4 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                      strokeWidth={1.8}
-                      aria-hidden="true"
-                    />
-                  </span>
+                    <ArrowUpRight className="h-4 w-4" strokeWidth={1.8} aria-hidden="true" />
+                  </a>
                 </div>
-              </a>
+              </div>
             );
           })}
         </div>

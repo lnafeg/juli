@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "goddess-juli",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "pages_build_output_dir": "out",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goddess-juli-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": {
+    "SITE_URL": "https://goddess-juli.pages.dev",
+    "THRONE_WEBHOOK_MAX_SKEW_SECONDS": "300",
+    "BOOKING_HOLD_MINUTES": "15",
+    "ALLOW_DEV_ADMIN_BYPASS": "false"
+  }
+}

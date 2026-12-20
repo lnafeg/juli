@@ -1,145 +1,126 @@
 "use client";
 
-import React, { useRef } from "react";
-import { motion, useScroll, useTransform } from "framer-motion";
-import { MANIFESTO_COPY, MEDIA } from "@/data/site";
-import {
-  IMAGE_CURTAIN_VARIANTS,
-  MASK_REVEAL_VARIANTS,
-  VIEWPORT_ONCE,
-} from "@/lib/motion";
+import React from "react";
+import { motion } from "framer-motion";
+import { ShieldCheck } from "lucide-react";
+import { FAQ_ITEMS, RULES_COPY, SOCIAL_PROOF_PLACEHOLDER } from "@/data/site";
+import { MASK_REVEAL_VARIANTS, VIEWPORT_ONCE } from "@/lib/motion";
 
 export function ManifestoSection() {
-  const sectionRef = useRef<HTMLElement>(null);
-  const { scrollYProgress } = useScroll({
-    target: sectionRef,
-    offset: ["start end", "end start"],
-  });
-
-  const leftPhotoY = useTransform(scrollYProgress, [0, 1], [24, -28]);
-  const rightPhotoY = useTransform(scrollYProgress, [0, 1], [-14, 34]);
-
   return (
     <section
-      id="manifiesto"
-      ref={sectionRef}
-      className="relative border-t hairline-subtle bg-surface/55 py-24 sm:py-32"
+      id="reglas"
+      className="relative border-t hairline-subtle bg-surface/55 py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
-        {/* Cita editorial principal a ancho completo */}
         <motion.div
           initial="hidden"
           whileInView="visible"
           viewport={VIEWPORT_ONCE}
-          className="max-w-4xl"
+          className="max-w-3xl"
         >
-          <motion.p
+          <motion.h2
             variants={MASK_REVEAL_VARIANTS}
             custom={0}
-            className="text-xs font-medium uppercase tracking-[0.28em] text-gold"
+            className="font-display text-3xl font-medium tracking-tight text-ivory sm:text-5xl"
           >
-            {MANIFESTO_COPY.eyebrow}
-          </motion.p>
-
-          <motion.blockquote
+            {RULES_COPY.sectionTitle}
+          </motion.h2>
+          <motion.p
             variants={MASK_REVEAL_VARIANTS}
             custom={0.08}
-            className="mt-6 font-display text-4xl font-normal italic leading-[1.12] tracking-tight text-ivory sm:text-5xl lg:text-6xl"
+            className="mt-4 text-base leading-relaxed text-mist sm:text-lg"
           >
-            “{MANIFESTO_COPY.quote}”
-          </motion.blockquote>
+            {RULES_COPY.lead}
+          </motion.p>
         </motion.div>
 
-        {/* Composición editorial asimétrica: díptico fotográfico + código de obediencia */}
-        <div className="mt-16 grid grid-cols-1 items-start gap-12 lg:mt-20 lg:grid-cols-12 lg:gap-14">
-          {/* Díptico con paralaje suave opuesto */}
-          <div className="grid grid-cols-2 gap-4 sm:gap-6 lg:col-span-6">
-            <motion.figure
-              style={{ y: leftPhotoY }}
-              initial="hidden"
-              whileInView="visible"
-              viewport={VIEWPORT_ONCE}
-              variants={IMAGE_CURTAIN_VARIANTS}
-              custom={0.05}
-              className="aspect-[3/4] overflow-hidden border hairline-subtle bg-void"
+        {/* Pasos concretos sin fotos repetidas */}
+        <ol className="mt-10 grid grid-cols-1 gap-5 md:grid-cols-3">
+          {RULES_COPY.steps.map((step) => (
+            <li
+              key={step.title}
+              className="border hairline-subtle bg-void/80 p-6"
             >
-              <img
-                src={MEDIA.obsidianBoots.src}
-                alt={MEDIA.obsidianBoots.alt}
-                width={MEDIA.obsidianBoots.width}
-                height={MEDIA.obsidianBoots.height}
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            </motion.figure>
+              <h3 className="text-base font-semibold text-ivory">{step.title}</h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-mist">
+                {step.detail}
+              </p>
+            </li>
+          ))}
+        </ol>
 
-            <motion.figure
-              style={{ y: rightPhotoY }}
-              initial="hidden"
-              whileInView="visible"
-              viewport={VIEWPORT_ONCE}
-              variants={IMAGE_CURTAIN_VARIANTS}
-              custom={0.18}
-              className="mt-10 aspect-[3/4] overflow-hidden border hairline-gold bg-void sm:mt-16"
-            >
-              <img
-                src={MEDIA.tributeWallet.src}
-                alt={MEDIA.tributeWallet.alt}
-                width={MEDIA.tributeWallet.width}
-                height={MEDIA.tributeWallet.height}
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            </motion.figure>
+        {/* Condiciones operativas y placeholders transparentes */}
+        <div className="mt-12 grid grid-cols-1 gap-8 lg:grid-cols-12">
+          <div className="border hairline-gold bg-void/75 p-6 sm:p-8 lg:col-span-7">
+            <div className="flex items-center gap-2.5 text-gold">
+              <ShieldCheck className="h-5 w-5" strokeWidth={1.6} aria-hidden="true" />
+              <h3 className="font-display text-2xl font-medium text-ivory sm:text-3xl">
+                {RULES_COPY.operationalTitle}
+              </h3>
+            </div>
+
+            <dl className="mt-6 divide-y divide-white/10">
+              {RULES_COPY.operationalItems.map((item) => (
+                <div key={item.label} className="py-4 first:pt-0 last:pb-0">
+                  <dt className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
+                    {item.label}
+                  </dt>
+                  <dd
+                    className={`mt-1.5 text-sm leading-relaxed ${
+                      item.isPlaceholder
+                        ? "border-l-2 border-gold/60 pl-3 text-ivory/90"
+                        : "text-mist"
+                    }`}
+                  >
+                    {item.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
-          {/* Narrativa en voseo + reglas claras */}
-          <motion.div
-            initial="hidden"
-            whileInView="visible"
-            viewport={VIEWPORT_ONCE}
-            className="flex flex-col justify-between lg:col-span-6 lg:pt-4"
-          >
-            <div className="space-y-5 text-base leading-relaxed text-mist sm:text-lg">
-              {MANIFESTO_COPY.paragraphs.map((paragraph, idx) => (
-                <motion.p
-                  key={paragraph}
-                  variants={MASK_REVEAL_VARIANTS}
-                  custom={0.08 * idx}
-                >
-                  {paragraph}
-                </motion.p>
-              ))}
+          {/* FAQ corta + espacio marcado para pruebas verificadas */}
+          <div className="flex flex-col gap-6 lg:col-span-5">
+            <div className="border hairline-subtle bg-void/75 p-6">
+              <h3 className="font-display text-2xl font-medium text-ivory">
+                Preguntas frecuentes
+              </h3>
+              <div className="mt-4 divide-y divide-white/10">
+                {FAQ_ITEMS.map((faq) => (
+                  <details key={faq.question} className="group py-3.5 first:pt-0 last:pb-0">
+                    <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-ivory hover:text-gold">
+                      <span>{faq.question}</span>
+                      <span
+                        aria-hidden="true"
+                        className="text-gold transition-transform group-open:rotate-45"
+                      >
+                        +
+                      </span>
+                    </summary>
+                    <p
+                      className={`mt-2 text-sm leading-relaxed ${
+                        faq.isPlaceholder
+                          ? "border-l-2 border-gold/60 pl-3 text-ivory/90"
+                          : "text-mist"
+                      }`}
+                    >
+                      {faq.answer}
+                    </p>
+                  </details>
+                ))}
+              </div>
             </div>
 
-            <div className="mt-12 border-t hairline-gold pt-8">
-              <h2 className="text-xs font-semibold uppercase tracking-[0.24em] text-gold">
-                Reglas de atención
-              </h2>
-              <ol className="mt-6 space-y-6">
-                {MANIFESTO_COPY.pillars.map((pillar, index) => (
-                  <motion.li
-                    key={pillar.title}
-                    variants={MASK_REVEAL_VARIANTS}
-                    custom={0.1 + index * 0.08}
-                    className="grid grid-cols-[2rem_1fr] items-baseline gap-4 border-b hairline-subtle pb-5 last:border-b-0 last:pb-0"
-                  >
-                    <span className="font-display text-2xl italic text-gold">
-                      {index + 1}.
-                    </span>
-                    <div>
-                      <h3 className="text-base font-semibold text-ivory">
-                        {pillar.title}
-                      </h3>
-                      <p className="mt-1.5 text-sm leading-relaxed text-mist">
-                        {pillar.detail}
-                      </p>
-                    </div>
-                  </motion.li>
-                ))}
-              </ol>
-            </div>
-          </motion.div>
+            <aside className="border border-dashed hairline-gold bg-surface p-6">
+              <h3 className="text-xs font-semibold uppercase tracking-[0.18em] text-gold">
+                {SOCIAL_PROOF_PLACEHOLDER.title}
+              </h3>
+              <p className="mt-2.5 text-sm leading-relaxed text-mist">
+                {SOCIAL_PROOF_PLACEHOLDER.body}
+              </p>
+            </aside>
+          </div>
         </div>
       </div>
     </section>

@@ -6,15 +6,15 @@
   --bg-void: #09080a;
   --bg-surface: #121015;
   --bg-elevated: #1b1720;
-  --ink-primary: #f5efea;
-  --ink-secondary: #b9afbc;
+  --ink-primary: #f6f1ec;
+  --ink-secondary: #cbc2ce;
   --accent-crimson: #c91858;
   --accent-crimson-bright: #ff2d78;
   --accent-crimson-deep: #7a0f37;
-  --accent-gold: #d4af72;
-  --accent-gold-muted: rgba(212, 175, 114, 0.3);
-  --border-hairline: rgba(245, 239, 234, 0.11);
-  --border-strong: rgba(245, 239, 234, 0.22);
+  --accent-gold: #dcb97e;
+  --accent-gold-muted: rgba(220, 185, 126, 0.34);
+  --border-hairline: rgba(246, 241, 236, 0.12);
+  --border-strong: rgba(246, 241, 236, 0.24);
 }
 
 [hidden] {
@@ -47,22 +47,20 @@ body {
   outline-offset: 3px;
 }
 
-/* Textura atmosférica sutil de terciopelo editorial (sin saturación neón) */
 .velvet-backdrop {
   background-image:
     radial-gradient(
-      65% 50% at 78% 14%,
-      rgba(201, 24, 88, 0.14) 0%,
+      60% 45% at 78% 12%,
+      rgba(201, 24, 88, 0.12) 0%,
       rgba(9, 8, 10, 0) 68%
     ),
     radial-gradient(
-      45% 40% at 15% 65%,
-      rgba(212, 175, 114, 0.08) 0%,
+      40% 35% at 15% 65%,
+      rgba(220, 185, 126, 0.06) 0%,
       rgba(9, 8, 10, 0) 70%
     );
 }
 
-/* Soporte controlado para toggle manual de movimiento reducido */
 body.reduced-motion,
 body.reduced-motion html {
   scroll-behavior: auto;

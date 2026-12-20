@@ -3,86 +3,131 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CHANNELS,
+  FAQ_ITEMS,
   FINAL_DECREE_COPY,
   GALLERY_ITEMS,
   HERO_COPY,
   LINKS,
-  MANIFESTO_COPY,
   MEDIA,
+  RULES_COPY,
   SERVICES,
   SITE_CONFIG,
 } from "../data/site";
+import { ADULT_GATE_STORAGE_KEY } from "../components/EntranceRitual";
 
 const ALLOWED_EXTERNAL_URLS = new Set([
   "https://throne.com/goddessjuli",
+  "https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6",
   "https://t.me/goddessjjuli",
   "https://x.com/JuliBr4tty",
 ]);
 
-describe("Invariantes de negocio, contenido y diseño (Goddess Juli)", () => {
+describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
   it("expone exactamente los 3 enlaces oficiales aprobados y ninguno no autorizado", () => {
-    expect(Object.values(LINKS).sort()).toEqual(
-      Array.from(ALLOWED_EXTERNAL_URLS).sort()
-    );
+    expect(Object.values(LINKS).sort()).toEqual(Array.from(ALLOWED_EXTERNAL_URLS).sort());
     expect(CHANNELS).toHaveLength(3);
     for (const channel of CHANNELS) {
       expect(ALLOWED_EXTERNAL_URLS.has(channel.href)).toBe(true);
     }
     for (const service of SERVICES) {
-      expect(ALLOWED_EXTERNAL_URLS.has(service.ctaHref)).toBe(true);
-      expect(ALLOWED_EXTERNAL_URLS.has(service.secondaryHref)).toBe(true);
+      if (service.ctaExternal) {
+        expect(ALLOWED_EXTERNAL_URLS.has(service.ctaHref)).toBe(true);
+      } else {
+        expect(service.ctaHref.startsWith("#")).toBe(true);
+      }
     }
   });
 
-  it("no publica tarifas fijas de sesiones ni cifras monetarias", () => {
-    const allCopy = JSON.stringify({
-      HERO_COPY,
-      MANIFESTO_COPY,
-      SERVICES,
-      CHANNELS,
-      FINAL_DECREE_COPY,
-    });
-    expect(allCopy).not.toMatch(/\$\s*\d+/);
-    expect(allCopy).not.toMatch(/USD\s*\d+/i);
-    expect(allCopy).not.toMatch(/\d+\s*min\s*=/i);
+  it("muestra el tributo inicial oficial In1tial (30,85 €) y elimina la contradicción del embudo", () => {
+    expect(SITE_CONFIG.initialTributeEur).toBe(30.85);
+    expect(SITE_CONFIG.initialTributeItemName).toBe("In1tial");
+    expect(HERO_COPY.primaryCta).toContain("30,85 €");
+    expect(HERO_COPY.secondaryCta.toLowerCase()).not.toContain("telegram");
+
+    // Ningún servicio tiene un botón falso "Consultar / Tributar primero" apuntando a Throne
+    const throneServices = SERVICES.filter(
+      (s) => s.ctaHref === LINKS.throne || s.ctaHref === LINKS.throneInitial
+    );
+    expect(throneServices).toHaveLength(1);
+    for (const service of SERVICES) {
+      expect(service.ctaLabel.toLowerCase()).not.toContain("consultar / tributar");
+    }
+
+    // Telegram aparece solo como paso posterior al tributo con condición explícita
+    const telegramChannel = CHANNELS.find((c) => c.id === "telegram");
+    expect(telegramChannel?.stepTag.toLowerCase()).toContain("post-tributo");
+    expect(telegramChannel?.conditionNote?.toLowerCase()).toContain("30,85 €");
   });
 
-  it("mantiene tono argentino con voseo y mensaje de tributo obligatorio", () => {
-    expect(HERO_COPY.subtitle).toContain("Tributá");
-    expect(HERO_COPY.protocol.toLowerCase()).toContain("tributo");
-    expect(FINAL_DECREE_COPY.headline).toContain("Tributan");
-    expect(FINAL_DECREE_COPY.footnote.toLowerCase()).toContain("timewasters");
-  });
-
-  it("garantiza que todos los medios curados existen en public/images y declaran dimensiones explícitas (CLS < 0.1)", () => {
+  it("asigna las 7 fotografías curadas sin ninguna repetición y con alt descriptivos reales", () => {
     const publicDir = path.resolve(process.cwd(), "public");
-    const assets = [...Object.values(MEDIA), ...GALLERY_ITEMS];
+    const usedInSections = [
+      MEDIA.heroPortrait.src,
+      ...SERVICES.map((s) => s.image.src),
+      ...GALLERY_ITEMS.map((g) => g.src),
+    ];
 
-    for (const asset of assets) {
+    expect(usedInSections).toHaveLength(7);
+    expect(new Set(usedInSections).size).toBe(7);
+
+    for (const asset of Object.values(MEDIA)) {
       const filePath = path.join(publicDir, asset.src.replace(/^\//, ""));
       expect(fs.existsSync(filePath), `Falta imagen ${asset.src}`).toBe(true);
       expect(asset.width).toBeGreaterThan(0);
       expect(asset.height).toBeGreaterThan(0);
-      expect(asset.alt.trim().length).toBeGreaterThan(10);
+      expect(asset.alt.trim().length).toBeGreaterThan(20);
+      expect(asset.alt.toLowerCase()).not.toContain("editorial");
+      expect(asset.alt.toLowerCase()).not.toContain("perspectiva dominante");
     }
 
-    expect(fs.existsSync(path.join(publicDir, "images/og-cover.jpg"))).toBe(true);
-    expect(fs.existsSync(path.join(publicDir, "favicon.svg"))).toBe(true);
+    expect(GALLERY_ITEMS.map((g) => g.src)).toEqual([
+      "/images/tribute-wallet.jpg",
+      "/images/leather-boots.jpg",
+    ]);
   });
 
-  it("cumple el protocolo anti-slop sin emojis en copy UI ni simbología artificial", () => {
-    const uiStrings = JSON.stringify({
+  it("conserva el tono rioplatense con voseo, placeholders marcados y cero emojis/slop", () => {
+    expect(HERO_COPY.subtitle).toContain("Tributá");
+    expect(FINAL_DECREE_COPY.supporting.toLowerCase()).toContain("timewasters");
+
+    const allCopy = JSON.stringify({
       SITE_CONFIG,
       HERO_COPY,
-      MANIFESTO_COPY,
+      RULES_COPY,
       SERVICES,
+      FAQ_ITEMS,
       CHANNELS,
       FINAL_DECREE_COPY,
     });
 
-    expect(uiStrings).not.toMatch(/DOSSIER\s*\d+/i);
-    expect(uiStrings).not.toContain("↑↓");
-    expect(uiStrings).not.toContain("Pulsa ESC");
-    expect(uiStrings).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+    expect(allCopy).toContain("[COMPLETAR POR JULI:");
+    expect(allCopy).not.toMatch(/REAL GODDESS/i);
+    expect(allCopy).not.toMatch(/DOSSIER\s*\d+/i);
+    expect(allCopy).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
+  });
+
+  it("persiste la puerta +18 en localStorage, sale a /salida/ y provee páginas legales y portales", () => {
+    expect(ADULT_GATE_STORAGE_KEY).toBeTruthy();
+
+    const gateCode = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/EntranceRitual.tsx"),
+      "utf8"
+    );
+    expect(gateCode).toContain("window.localStorage");
+    expect(gateCode).not.toContain("sessionStorage");
+    expect(gateCode).not.toContain("google.com");
+    expect(gateCode).toContain("/salida/");
+
+    for (const routeFile of [
+      "src/app/salida/page.tsx",
+      "src/app/privacidad/page.tsx",
+      "src/app/terminos/page.tsx",
+      "src/app/mi-acceso/page.tsx",
+      "src/app/admin/page.tsx",
+    ]) {
+      expect(fs.existsSync(path.resolve(process.cwd(), routeFile)), `Falta ${routeFile}`).toBe(
+        true
+      );
+    }
   });
 });

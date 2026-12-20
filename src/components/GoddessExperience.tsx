@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import { MotionConfig } from "framer-motion";
+import { BookingCalendar } from "./BookingCalendar";
 import { DirectLinksSection } from "./DirectLinksSection";
 import { EntranceRitual } from "./EntranceRitual";
 import { FinalDecree } from "./FinalDecree";
@@ -20,9 +21,7 @@ export function GoddessExperience() {
   useEffect(() => {
     try {
       const saved = window.localStorage.getItem(MOTION_PREF_KEY);
-      if (saved === "1") {
-        setReducedMotion(true);
-      }
+      if (saved === "1") setReducedMotion(true);
     } catch {
       // Ignorar si localStorage está restringido
     }
@@ -56,6 +55,7 @@ export function GoddessExperience() {
         <HeroStage ready={entered} />
         <ManifestoSection />
         <ServicesAtelier />
+        <BookingCalendar />
         <PresenceGallery />
         <DirectLinksSection />
       </main>
