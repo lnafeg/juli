@@ -14,8 +14,8 @@ Aplicación web construida con **Next.js 15 (App Router, `output: "export"`)**, 
   - `POST /api/bookings` — Apartado atómico por 15 min (transacción D1 contra sobreventa), Turnstile y rate limiting.
   - `GET /api/bookings/:id` — Estado de reserva protegido por `X-Booking-Token`.
   - `POST /api/webhooks/throne` — Verificación **Ed25519** sobre `timestamp + "." + rawBody`, ventana anti-replay, idempotencia por `event_id`, validación estricta de código + artículo + importe + moneda y derivación a `manual_review` ante cualquier discrepancia.
-  - `POST/GET /api/account/magic-link`, `POST /api/account/passkey`, `GET/PATCH/DELETE /api/account/me`, `POST /api/account/logout`.
-  - `GET /api/admin/overview`, `GET/PATCH /api/admin/settings`, `POST/PATCH /api/admin/session-types`, `POST/PATCH/DELETE /api/admin/templates`, `POST/DELETE /api/admin/exceptions`, `PATCH /api/admin/bookings/:id`, `POST /api/admin/outbox/retry`.
+  - `POST /api/account/register`, `POST /api/account/login`, `GET /api/account/claim`, `POST/GET /api/account/magic-link`, `POST /api/account/passkey`, `GET/PATCH/DELETE /api/account/me`, `POST /api/account/logout`.
+  - `GET /api/admin/overview`, `GET/PATCH /api/admin/settings`, `GET/POST /api/admin/clients`, `POST /api/admin/clients/claim-link`, `POST/PATCH /api/admin/session-types`, `POST/PATCH/DELETE /api/admin/templates`, `POST/DELETE /api/admin/exceptions`, `PATCH /api/admin/bookings/:id`, `POST /api/admin/outbox/retry`.
   - `GET /api/currency` — Tipos de cambio orientativos cacheados en Edge con fallback estático.
 
 ## Configuración local
@@ -41,4 +41,5 @@ npx wrangler pages dev out
 
 - **Patrón Outbox:** Los avisos por Telegram Bot (sin PII innecesaria) y enlaces mágicos por Resend se persisten en `notification_outbox` con reintentos exponenciales; un error de red jamás revierte una reserva confirmada.
 - **Hashes únicamente:** Códigos de reserva (`GJ-XXXXXXXX`), enlaces mágicos, sesiones y desafíos WebAuthn se guardan exclusivamente como hashes SHA-256.
+- **Guardia de placeholders:** `npm run check:placeholders` (y `npm run build` en rama `main` o con `STRICT_PRODUCTION_BUILD=true`) bloquea el build si queda algún marcador `[COMPLETAR POR JULI` pendiente; mientras tanto, los bloques incompletos permanecen ocultos en la UI pública.
 - **Despliegue:** Trabajar en la rama `dev` y validar previews en Cloudflare Pages antes de aprobar un paso a producción.

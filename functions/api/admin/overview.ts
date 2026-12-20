@@ -1,4 +1,5 @@
 import { getAdminOverview } from "../../../src/server/admin";
+import { listManualClientsAndAudit } from "../../../src/server/clients";
 import { jsonResponse, verifyCloudflareAccessAdmin } from "../../../src/server/security";
 import type { PagesFunctionContext } from "../../_types";
 
@@ -11,6 +12,13 @@ export async function onRequestGet(context: PagesFunctionContext): Promise<Respo
     );
   }
 
-  const overview = await getAdminOverview(context.env.DB);
-  return jsonResponse({ ok: true, adminEmail: auth.email, ...overview });
+  const [overview, manualData] = await Promise.all([
+    getAdminOverview(context.env.DB),
+    listManualClientsAndAudit(context.env.DB).catch(() => ({
+      clients: [],
+      manualPayments: [],
+      auditLog: [],
+    })),
+  ]);
+  return jsonResponse({ ok: true, adminEmail: auth.email, ...overview, ...manualData });
 }

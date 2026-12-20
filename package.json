@@ -4,7 +4,9 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node scripts/check-placeholders.mjs && next build",
+    "build:prod": "node scripts/check-placeholders.mjs --strict && next build",
+    "check:placeholders": "node scripts/check-placeholders.mjs --strict",
     "start": "next start",
     "lint": "next lint",
     "typecheck": "tsc --noEmit",

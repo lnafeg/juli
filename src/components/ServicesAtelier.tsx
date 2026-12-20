@@ -10,6 +10,8 @@ import {
   STAGE_SPRING,
 } from "@/lib/motion";
 
+const SHOW_PLACEHOLDERS = process.env.NEXT_PUBLIC_SHOW_PLACEHOLDERS === "true";
+
 const SERVICE_ICONS: Record<
   string,
   React.ComponentType<{ className?: string; strokeWidth?: number }>
@@ -148,24 +150,24 @@ export function ServicesAtelier() {
                       {current.description}
                     </p>
 
-                    <dl className="mt-6 space-y-3 border-t hairline-subtle pt-4">
-                      {current.operationalDetails.map((detail) => (
-                        <div key={detail.label}>
-                          <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
-                            {detail.label}
-                          </dt>
-                          <dd
-                            className={`mt-1 text-sm leading-relaxed ${
-                              detail.isPlaceholder
-                                ? "border-l-2 border-gold/60 pl-3 text-ivory/90"
-                                : "text-ivory/90"
-                            }`}
-                          >
-                            {detail.value}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
+                    {current.operationalDetails.filter(
+                      (detail) => SHOW_PLACEHOLDERS || !detail.isPlaceholder
+                    ).length > 0 && (
+                      <dl className="mt-6 space-y-3 border-t hairline-subtle pt-4">
+                        {current.operationalDetails
+                          .filter((detail) => SHOW_PLACEHOLDERS || !detail.isPlaceholder)
+                          .map((detail) => (
+                            <div key={detail.label}>
+                              <dt className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
+                                {detail.label}
+                              </dt>
+                              <dd className="mt-1 text-sm leading-relaxed text-ivory/90">
+                                {detail.value}
+                              </dd>
+                            </div>
+                          ))}
+                      </dl>
+                    )}
                   </div>
 
                   <div className="mt-7">

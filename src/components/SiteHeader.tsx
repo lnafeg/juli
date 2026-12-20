@@ -99,9 +99,9 @@ export function SiteHeader() {
         <div className="flex items-center gap-2">
           <Link
             href="/mi-acceso/"
-            className="hidden min-h-[44px] items-center border hairline-subtle px-3.5 text-xs font-medium text-mist transition-colors hover:border-gold hover:text-ivory sm:inline-flex"
+            className="inline-flex min-h-[44px] items-center border hairline-subtle px-3 text-xs font-medium text-mist transition-colors hover:border-gold hover:text-ivory sm:px-3.5"
           >
-            Mi acceso
+            Entrar
           </Link>
           <a
             href="#reservas"

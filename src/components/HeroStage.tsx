@@ -141,10 +141,21 @@ export function HeroStage({ ready }: HeroStageProps) {
               </label>
             </div>
             <p className="mt-2.5 text-xs leading-relaxed text-mist">
-              Conversión orientativa según tu región. El importe oficial del artículo{" "}
-              <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong> es{" "}
-              <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong> (base{" "}
-              {officialEur.toFixed(2)} EUR) y el cobro efectivo es el procesado por Throne.
+              {estimate ? (
+                <>
+                  Conversión orientativa según tu moneda elegida. El importe oficial del artículo{" "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong> es{" "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong> y el
+                  cobro efectivo es el procesado por Throne.
+                </>
+              ) : (
+                <>
+                  Importe oficial del artículo{" "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong>:{" "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong>{" "}
+                  (cobrado vía Throne). Cambiá la moneda para ver un aproximado referencial.
+                </>
+              )}
             </p>
           </motion.div>
 

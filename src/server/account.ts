@@ -1,114 +1,90 @@
-import {
-  generateSecureToken,
-  randomId,
-  sha256Hex,
-  timingSafeEqual,
-} from "./crypto";
+import { generateSecureToken, randomId, sha256Hex } from "./crypto";
 import { enqueueNotification } from "./outbox";
-import type { AppEnv, BookingRecord, DbLike, UserProfileDTO } from "./types";
+import {
+  buildClearSessionCookie,
+  buildSessionCookie,
+  createSessionForUser,
+  MAGIC_LINK_TTL_MINUTES,
+  sanitizeEmail,
+  sanitizeShortText,
+  sanitizeTelegram,
+  SESSION_COOKIE_NAME,
+  verifyConfirmedBookingOwnership,
+} from "./account-helpers";
+import type { AppEnv, DbLike, UserProfileDTO } from "./types";
 
-export const SESSION_COOKIE_NAME = "gj_session";
-const MAGIC_LINK_TTL_MINUTES = 15;
-const SESSION_TTL_DAYS = 14;
+export {
+  buildClearSessionCookie,
+  buildSessionCookie,
+  createSessionForUser,
+  sanitizeEmail,
+  sanitizeShortText,
+  sanitizeTelegram,
+  SESSION_COOKIE_NAME,
+  verifyConfirmedBookingOwnership,
+};
 
-export function sanitizeShortText(value: unknown, maxLen: number): string {
-  if (typeof value !== "string") return "";
-  return value.trim().slice(0, maxLen);
-}
-
-export function sanitizeEmail(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim().toLowerCase();
-  if (!trimmed) return null;
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmed) || trimmed.length > 160) {
-    return null;
-  }
-  return trimmed;
-}
-
-export function sanitizeTelegram(value: unknown): string | null {
-  if (typeof value !== "string") return null;
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const normalized = trimmed.startsWith("@") ? trimmed : `@${trimmed}`;
-  if (!/^@[A-Za-z0-9_]{3,40}$/.test(normalized)) return null;
-  return normalized;
-}
-
-export async function verifyConfirmedBookingOwnership(
+async function issueMagicLinkRecord(
   db: DbLike,
-  bookingId: string,
-  statusToken: string
-): Promise<
-  { ok: true; booking: BookingRecord } | { ok: false; statusCode: 401 | 403 | 404; error: string }
-> {
-  const booking = await db
-    .prepare("SELECT * FROM bookings WHERE id = ?")
-    .bind(bookingId)
-    .first<BookingRecord>();
-
-  if (!booking) {
-    return { ok: false, statusCode: 404, error: "Reserva no encontrada." };
+  env: AppEnv,
+  params: {
+    purpose: "post_payment" | "pre_booking_register" | "login";
+    bookingId: string | null;
+    userId: string | null;
+    email: string;
+    alias: string;
+    telegram: string | null;
+    timezone: string;
+    limitsNotes: string;
+    nowIso: string;
   }
-
-  const providedHash = await sha256Hex(statusToken);
-  if (!timingSafeEqual(providedHash, booking.status_token_hash)) {
-    return { ok: false, statusCode: 401, error: "No tenés permiso para vincular esta reserva." };
-  }
-
-  if (booking.status !== "confirmed" && booking.status !== "completed") {
-    return {
-      ok: false,
-      statusCode: 403,
-      error: "El acceso personal se habilita recién cuando tu pago en Throne está confirmado.",
-    };
-  }
-
-  return { ok: true, booking };
-}
-
-export async function createSessionForUser(
-  db: DbLike,
-  userId: string,
-  nowIso: string
-): Promise<{ rawSessionToken: string; expiresAt: string }> {
-  const rawSessionToken = generateSecureToken(32);
-  const sessionHash = await sha256Hex(rawSessionToken);
-  const expiresAt = new Date(Date.parse(nowIso) + SESSION_TTL_DAYS * 86_400_000).toISOString();
+): Promise<{ expiresAt: string; devMagicToken?: string }> {
+  const rawToken = generateSecureToken(32);
+  const tokenHash = await sha256Hex(rawToken);
+  const expiresAt = new Date(
+    Date.parse(params.nowIso) + MAGIC_LINK_TTL_MINUTES * 60_000
+  ).toISOString();
 
   await db
     .prepare(
-      `INSERT INTO user_sessions (id, session_hash, user_id, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?)`
+      `INSERT INTO magic_link_tokens
+       (id, token_hash, purpose, booking_id, user_id, email, pending_alias, pending_telegram, pending_timezone, pending_limits_notes, expires_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .bind(randomId("ses"), sessionHash, userId, expiresAt, nowIso)
+    .bind(
+      randomId("mlt"),
+      tokenHash,
+      params.purpose,
+      params.bookingId,
+      params.userId,
+      params.email,
+      params.alias,
+      params.telegram,
+      params.timezone,
+      params.limitsNotes,
+      expiresAt,
+      params.nowIso
+    )
     .run();
 
-  return { rawSessionToken, expiresAt };
-}
+  const baseUrl = (env.SITE_URL || "https://goddess-juli.pages.dev").replace(/\/$/, "");
+  const magicUrl = `${baseUrl}/mi-acceso/?magic_token=${encodeURIComponent(rawToken)}`;
 
-export function buildSessionCookie(rawSessionToken: string, secure = true): string {
-  const parts = [
-    `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawSessionToken)}`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    `Max-Age=${SESSION_TTL_DAYS * 86400}`,
-  ];
-  if (secure) parts.push("Secure");
-  return parts.join("; ");
-}
+  await enqueueNotification(db, {
+    channel: "email_magic_link",
+    eventKey: `ml:${tokenHash.slice(0, 24)}`,
+    nowIso: params.nowIso,
+    payload: {
+      to: params.email,
+      magicUrl,
+      expiresMinutes: MAGIC_LINK_TTL_MINUTES,
+    },
+  });
 
-export function buildClearSessionCookie(secure = true): string {
-  const parts = [
-    `${SESSION_COOKIE_NAME}=`,
-    "Path=/",
-    "HttpOnly",
-    "SameSite=Lax",
-    "Max-Age=0",
-  ];
-  if (secure) parts.push("Secure");
-  return parts.join("; ");
+  return {
+    expiresAt,
+    ...(env.ALLOW_DEV_ADMIN_BYPASS === "true" ? { devMagicToken: rawToken } : {}),
+  };
 }
 
 export async function requestPostPaymentMagicLink(
@@ -131,69 +107,108 @@ export async function requestPostPaymentMagicLink(
   const nowIso = input.nowIso ?? new Date().toISOString();
   const email = sanitizeEmail(input.email);
   if (!email) {
-    return {
-      ok: false,
-      statusCode: 400,
-      error: "Ingresá un email válido para recibir el enlace mágico.",
-    };
+    return { ok: false, statusCode: 400, error: "Ingresá un email válido para recibir el enlace mágico." };
   }
 
   const check = await verifyConfirmedBookingOwnership(db, input.bookingId, input.statusToken);
   if (!check.ok) return check;
-
-  const rawToken = generateSecureToken(32);
-  const tokenHash = await sha256Hex(rawToken);
-  const expiresAt = new Date(Date.parse(nowIso) + MAGIC_LINK_TTL_MINUTES * 60_000).toISOString();
-  const alias = sanitizeShortText(input.alias, 60) || "Sumiso";
-  const telegram = sanitizeTelegram(input.telegramHandle);
-  const tz = sanitizeShortText(input.timezone, 64) || check.booking.visitor_timezone || "UTC";
-  const limits = sanitizeShortText(input.limitsNotes, 600);
 
   const existingUser = await db
     .prepare("SELECT id FROM users WHERE email = ?")
     .bind(email)
     .first<{ id: string }>();
 
-  await db
-    .prepare(
-      `INSERT INTO magic_link_tokens
-       (id, token_hash, booking_id, user_id, email, pending_alias, pending_telegram, pending_timezone, pending_limits_notes, expires_at, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      randomId("mlt"),
-      tokenHash,
-      check.booking.id,
-      existingUser?.id ?? null,
-      email,
-      alias,
-      telegram,
-      tz,
-      limits,
-      expiresAt,
-      nowIso
-    )
-    .run();
-
-  const baseUrl = (env.SITE_URL || "https://goddess-juli.pages.dev").replace(/\/$/, "");
-  const magicUrl = `${baseUrl}/mi-acceso/?magic_token=${encodeURIComponent(rawToken)}`;
-
-  await enqueueNotification(db, {
-    channel: "email_magic_link",
-    eventKey: `ml:${tokenHash.slice(0, 24)}`,
+  const issued = await issueMagicLinkRecord(db, env, {
+    purpose: "post_payment",
+    bookingId: check.booking.id,
+    userId: existingUser?.id ?? null,
+    email,
+    alias: sanitizeShortText(input.alias, 60) || "Sumiso",
+    telegram: sanitizeTelegram(input.telegramHandle),
+    timezone: sanitizeShortText(input.timezone, 64) || check.booking.visitor_timezone || "UTC",
+    limitsNotes: sanitizeShortText(input.limitsNotes, 600),
     nowIso,
-    payload: {
-      to: email,
-      magicUrl,
-      expiresMinutes: MAGIC_LINK_TTL_MINUTES,
-    },
   });
 
-  return {
-    ok: true,
-    expiresAt,
-    ...(env.ALLOW_DEV_ADMIN_BYPASS === "true" ? { devMagicToken: rawToken } : {}),
-  };
+  return { ok: true, ...issued };
+}
+
+export async function requestPreBookingMagicLink(
+  db: DbLike,
+  env: AppEnv,
+  input: {
+    email: string;
+    alias: string;
+    telegramHandle?: string;
+    timezone?: string;
+    limitsNotes?: string;
+    nowIso?: string;
+  }
+): Promise<
+  | { ok: true; expiresAt: string; devMagicToken?: string }
+  | { ok: false; statusCode: 400; error: string }
+> {
+  const nowIso = input.nowIso ?? new Date().toISOString();
+  const email = sanitizeEmail(input.email);
+  const alias = sanitizeShortText(input.alias, 60);
+  if (!email) return { ok: false, statusCode: 400, error: "Ingresá un email válido." };
+  if (!alias) return { ok: false, statusCode: 400, error: "Elegí un alias para crear tu perfil." };
+
+  const existingUser = await db
+    .prepare("SELECT id FROM users WHERE email = ?")
+    .bind(email)
+    .first<{ id: string }>();
+
+  const issued = await issueMagicLinkRecord(db, env, {
+    purpose: "pre_booking_register",
+    bookingId: null,
+    userId: existingUser?.id ?? null,
+    email,
+    alias,
+    telegram: sanitizeTelegram(input.telegramHandle),
+    timezone: sanitizeShortText(input.timezone, 64) || "America/Argentina/Buenos_Aires",
+    limitsNotes: sanitizeShortText(input.limitsNotes, 600),
+    nowIso,
+  });
+
+  return { ok: true, ...issued };
+}
+
+export async function requestReturningLoginMagicLink(
+  db: DbLike,
+  env: AppEnv,
+  input: { email: string; nowIso?: string }
+): Promise<{ ok: true; devMagicToken?: string } | { ok: false; statusCode: 400; error: string }> {
+  const nowIso = input.nowIso ?? new Date().toISOString();
+  const email = sanitizeEmail(input.email);
+  if (!email) return { ok: false, statusCode: 400, error: "Ingresá un email válido." };
+
+  const existing = await db
+    .prepare("SELECT id, alias, telegram_handle, timezone, limits_notes FROM users WHERE email = ?")
+    .bind(email)
+    .first<{
+      id: string;
+      alias: string;
+      telegram_handle: string | null;
+      timezone: string;
+      limits_notes: string;
+    }>();
+
+  if (!existing) return { ok: true };
+
+  const issued = await issueMagicLinkRecord(db, env, {
+    purpose: "login",
+    bookingId: null,
+    userId: existing.id,
+    email,
+    alias: existing.alias,
+    telegram: existing.telegram_handle,
+    timezone: existing.timezone,
+    limitsNotes: existing.limits_notes,
+    nowIso,
+  });
+
+  return { ok: true, ...(issued.devMagicToken ? { devMagicToken: issued.devMagicToken } : {}) };
 }
 
 export async function consumeMagicLink(
@@ -214,7 +229,7 @@ export async function consumeMagicLink(
     .bind(tokenHash)
     .first<{
       id: string;
-      booking_id: string;
+      booking_id: string | null;
       user_id: string | null;
       email: string;
       pending_alias: string | null;
@@ -272,10 +287,12 @@ export async function consumeMagicLink(
     }
   }
 
-  await db
-    .prepare("UPDATE bookings SET user_id = ?, updated_at = ? WHERE id = ?")
-    .bind(userId, nowIso, row.booking_id)
-    .run();
+  if (row.booking_id) {
+    await db
+      .prepare("UPDATE bookings SET user_id = ?, updated_at = ? WHERE id = ?")
+      .bind(userId, nowIso, row.booking_id)
+      .run();
+  }
 
   const session = await createSessionForUser(db, userId, nowIso);
   return { ok: true, userId, ...session };
@@ -314,10 +331,23 @@ export async function getUserProfile(
 
   if (!user) return null;
 
-  const credCount = await db
-    .prepare("SELECT COUNT(*) AS cnt FROM webauthn_credentials WHERE user_id = ?")
-    .bind(userId)
-    .first<{ cnt: number }>();
+  const [credCount, confirmedBooking, manualPay] = await Promise.all([
+    db
+      .prepare("SELECT COUNT(*) AS cnt FROM webauthn_credentials WHERE user_id = ?")
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare(
+        "SELECT COUNT(*) AS cnt FROM bookings WHERE user_id = ? AND status IN ('confirmed', 'completed')"
+      )
+      .bind(userId)
+      .first<{ cnt: number }>(),
+    db
+      .prepare("SELECT COUNT(*) AS cnt FROM manual_payments WHERE user_id = ?")
+      .bind(userId)
+      .first<{ cnt: number }>()
+      .catch(() => ({ cnt: 0 })),
+  ]);
 
   return {
     id: user.id,
@@ -327,6 +357,7 @@ export async function getUserProfile(
     timezone: user.timezone,
     limitsNotes: user.limits_notes,
     passkeyCount: Number(credCount?.cnt ?? 0),
+    hasVerifiedPayment: Number(confirmedBooking?.cnt ?? 0) > 0 || Number(manualPay?.cnt ?? 0) > 0,
     createdAt: user.created_at,
   };
 }
@@ -351,9 +382,8 @@ export async function updateUserProfile(
 
   let email = existing.email;
   if (patch.email !== undefined) {
-    if (patch.email === "" || patch.email === null) {
-      email = null;
-    } else {
+    if (patch.email === "" || patch.email === null) email = null;
+    else {
       const parsed = sanitizeEmail(patch.email);
       if (!parsed) return { ok: false, statusCode: 400, error: "Email inválido." };
       email = parsed;
@@ -366,16 +396,12 @@ export async function updateUserProfile(
         ? null
         : sanitizeTelegram(patch.telegramHandle)
       : existing.telegramHandle;
-
   const timezone =
     patch.timezone !== undefined
       ? sanitizeShortText(patch.timezone, 64) || existing.timezone
       : existing.timezone;
-
   const limitsNotes =
-    patch.limitsNotes !== undefined
-      ? sanitizeShortText(patch.limitsNotes, 600)
-      : existing.limitsNotes;
+    patch.limitsNotes !== undefined ? sanitizeShortText(patch.limitsNotes, 600) : existing.limitsNotes;
 
   await db
     .prepare(
@@ -397,6 +423,8 @@ export async function deleteUserAccount(db: DbLike, userId: string): Promise<voi
     db.prepare("DELETE FROM webauthn_credentials WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM webauthn_challenges WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM magic_link_tokens WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM account_claim_tokens WHERE user_id = ?").bind(userId),
+    db.prepare("DELETE FROM manual_payments WHERE user_id = ?").bind(userId),
     db.prepare("DELETE FROM users WHERE id = ?").bind(userId),
   ]);
 }

@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   FALLBACK_EUR_RATES,
   OFFICIAL_INITIAL_TRIBUTE_EUR,
   type CurrencyRatesDTO,
 } from "@/server/currency";
+
+export const CURRENCY_STORAGE_KEY = "goddess_juli_currency_v1";
 
 const LOCALE_CURRENCY_MAP: Record<string, string> = {
   AR: "ARS",
@@ -61,8 +63,17 @@ export const SUPPORTED_DISPLAY_CURRENCIES = [
   "CHF",
 ] as const;
 
+const SUPPORTED_SET = new Set<string>(SUPPORTED_DISPLAY_CURRENCIES);
+
 export function detectBrowserCurrency(): string {
   if (typeof window === "undefined") return "EUR";
+
+  try {
+    const saved = window.localStorage.getItem(CURRENCY_STORAGE_KEY)?.toUpperCase();
+    if (saved && SUPPORTED_SET.has(saved)) return saved;
+  } catch {
+    // Storage restricted
+  }
 
   try {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
@@ -89,7 +100,8 @@ export function formatConvertedEstimate(
   currency: string,
   rates: Record<string, number>
 ): string | null {
-  const code = currency.toUpperCase();
+  const code = (currency || "EUR").trim().toUpperCase();
+  // Never display redundant "aprox. 30,85 €" when EUR is selected
   if (code === "EUR") return null;
   const rate = rates[code];
   if (!rate || !Number.isFinite(rate)) return null;
@@ -109,12 +121,12 @@ export function formatConvertedEstimate(
 }
 
 export function useTributeCurrency(amountEur = OFFICIAL_INITIAL_TRIBUTE_EUR) {
-  const [currency, setCurrency] = useState<string>("EUR");
+  const [currency, setCurrencyState] = useState<string>("EUR");
   const [rates, setRates] = useState<Record<string, number>>(FALLBACK_EUR_RATES);
   const [source, setSource] = useState<"live" | "fallback">("fallback");
 
   useEffect(() => {
-    setCurrency(detectBrowserCurrency());
+    setCurrencyState(detectBrowserCurrency());
 
     let cancelled = false;
     fetch("/api/currency", { headers: { Accept: "application/json" } })
@@ -126,12 +138,23 @@ export function useTributeCurrency(amountEur = OFFICIAL_INITIAL_TRIBUTE_EUR) {
         }
       })
       .catch(() => {
-        // Silently keep fallback rates; never block UI
+        // Keep fallback rates safely
       });
 
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  const setCurrency = useCallback((next: string) => {
+    const code = next.trim().toUpperCase();
+    if (!SUPPORTED_SET.has(code)) return;
+    setCurrencyState(code);
+    try {
+      window.localStorage.setItem(CURRENCY_STORAGE_KEY, code);
+    } catch {
+      // Ignore restricted storage
+    }
   }, []);
 
   const estimate = formatConvertedEstimate(amountEur, currency, rates);

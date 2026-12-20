@@ -159,5 +159,6 @@ export interface UserProfileDTO {
   timezone: string;
   limitsNotes: string;
   passkeyCount: number;
+  hasVerifiedPayment: boolean;
   createdAt: string;
 }

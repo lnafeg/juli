@@ -6,9 +6,13 @@ import {
   timingSafeEqual,
 } from "./crypto";
 import {
+  formatMinorAmount,
+  isPlaceholderThroneItem,
+  readHostSettings,
+} from "./host-settings";
+import {
   addDaysToDateStr,
   buildPublicSlotDTO,
-  DEFAULT_HOST_TIMEZONE,
   generateDaySlots,
   getWeekStartMondayAr,
   utcToZonedDateStr,
@@ -18,49 +22,15 @@ import type {
   BookingRecord,
   DateExceptionRecord,
   DbLike,
-  HostSettingsRecord,
   PublicSlotDTO,
   SessionTypeRecord,
   WeeklyTemplateRecord,
 } from "./types";
 
+export { formatMinorAmount, isPlaceholderThroneItem, readHostSettings };
+
 export const DEFAULT_HOLD_MINUTES = 15;
-
-export function isPlaceholderThroneItem(itemName: string | null | undefined): boolean {
-  return !itemName || itemName.trim().length === 0 || itemName.includes("[COMPLETAR POR JULI:");
-}
-
-export function formatMinorAmount(amountMinor: number, currency: string): string {
-  const major = (amountMinor / 100).toFixed(2);
-  const clean = major.endsWith(".00") ? major.slice(0, -3) : major;
-  return currency.toUpperCase() === "EUR" ? `${clean} €` : `${clean} ${currency.toUpperCase()}`;
-}
-
-export async function readHostSettings(db: DbLike): Promise<{
-  hostTimezone: string;
-  hostLocationLabel: string;
-  travelNotice: string;
-}> {
-  try {
-    const row = await db
-      .prepare("SELECT * FROM host_settings WHERE id = 1")
-      .first<HostSettingsRecord>();
-    if (row) {
-      return {
-        hostTimezone: row.host_timezone || DEFAULT_HOST_TIMEZONE,
-        hostLocationLabel: row.host_location_label || "Argentina",
-        travelNotice: row.travel_notice || "",
-      };
-    }
-  } catch {
-    // Fallback cleanly if host_settings table is not yet migrated
-  }
-  return {
-    hostTimezone: DEFAULT_HOST_TIMEZONE,
-    hostLocationLabel: "Argentina",
-    travelNotice: "",
-  };
-}
+export const MAX_BOOKING_WEEKS_AHEAD = 8;
 
 /**
  * Transitions expired holds to 'expired', freeing their capacity cleanly.
@@ -80,6 +50,9 @@ export async function expireStaleHolds(db: DbLike, nowIso = new Date().toISOStri
 export interface WeeklyAvailabilityResponse {
   weekStartAr: string;
   weekEndAr: string;
+  minWeekStartAr: string;
+  maxWeekStartAr: string;
+  maxWeeksAhead: number;
   argentinaTimezone: string;
   hostTimezone: string;
   hostLocationLabel: string;
@@ -118,10 +91,14 @@ export async function getWeeklyAvailability(
 
   const host = await readHostSettings(db);
   const todayHost = utcToZonedDateStr(nowDate, host.hostTimezone);
-  const weekStartAr =
+  const minWeekStartAr = getWeekStartMondayAr(todayHost);
+  const maxWeekStartAr = addDaysToDateStr(minWeekStartAr, MAX_BOOKING_WEEKS_AHEAD * 7);
+  let weekStartAr =
     params.weekStartAr && /^\d{4}-\d{2}-\d{2}$/.test(params.weekStartAr)
       ? params.weekStartAr
-      : getWeekStartMondayAr(todayHost);
+      : minWeekStartAr;
+  if (weekStartAr < minWeekStartAr) weekStartAr = minWeekStartAr;
+  if (weekStartAr > maxWeekStartAr) weekStartAr = maxWeekStartAr;
   const weekEndAr = addDaysToDateStr(weekStartAr, 6);
 
   const sessionTypesRes = await db
@@ -140,6 +117,9 @@ export async function getWeeklyAvailability(
     return {
       weekStartAr,
       weekEndAr,
+      minWeekStartAr,
+      maxWeekStartAr,
+      maxWeeksAhead: MAX_BOOKING_WEEKS_AHEAD,
       argentinaTimezone: host.hostTimezone,
       hostTimezone: host.hostTimezone,
       hostLocationLabel: host.hostLocationLabel,
@@ -206,6 +186,9 @@ export async function getWeeklyAvailability(
   return {
     weekStartAr,
     weekEndAr,
+    minWeekStartAr,
+    maxWeekStartAr,
+    maxWeeksAhead: MAX_BOOKING_WEEKS_AHEAD,
     argentinaTimezone: host.hostTimezone,
     hostTimezone: host.hostTimezone,
     hostLocationLabel: host.hostLocationLabel,

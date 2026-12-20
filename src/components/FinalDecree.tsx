@@ -73,7 +73,7 @@ export function FinalDecree({
                 Términos y aviso +18
               </Link>
               <Link href="/mi-acceso/" className="inline-flex min-h-[44px] items-center hover:text-ivory">
-                Mi acceso post-pago
+                Entrar / Mi cuenta
               </Link>
               <button
                 type="button"

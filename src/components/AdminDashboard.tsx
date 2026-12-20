@@ -9,6 +9,12 @@ import {
   type AdminSessionType,
   type AdminTemplate,
 } from "./AdminScheduleTabs";
+import {
+  AdminManualClients,
+  type AdminAuditRow,
+  type AdminClientRow,
+  type AdminManualPaymentRow,
+} from "./AdminManualClients";
 import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedule";
 
 interface AdminBooking {
@@ -34,6 +40,9 @@ interface AdminOverview {
   templates: AdminTemplate[];
   exceptions: AdminException[];
   bookings: AdminBooking[];
+  clients?: AdminClientRow[];
+  manualPayments?: AdminManualPaymentRow[];
+  auditLog?: AdminAuditRow[];
   outbox: Array<{
     id: string;
     channel: string;
@@ -44,7 +53,7 @@ interface AdminOverview {
 }
 
 export function AdminDashboard() {
-  const [tab, setTab] = useState<"schedule" | "bookings" | "sessions">("schedule");
+  const [tab, setTab] = useState<"schedule" | "bookings" | "clients" | "sessions">("schedule");
   const [data, setData] = useState<AdminOverview | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -57,7 +66,7 @@ export function AdminDashboard() {
       const res = await fetch("/api/admin/overview", { credentials: "include" });
       if (res.status === 401 || res.status === 403) {
         setAuthError(
-          "Acceso denegado. Este panel está protegido por Cloudflare Access (JWT verificado en servidor)."
+          "Acceso exclusivo para Juli. Para entrar al panel, iniciá sesión primero con tu cuenta autorizada en Cloudflare Access y luego recargá esta página. Si ya iniciaste sesión y seguís viendo este aviso, verificá que tu email esté habilitado en la política de Access."
         );
         setData(null);
         return;
@@ -150,6 +159,7 @@ export function AdminDashboard() {
               [
                 ["schedule", "Horario, cupos y viajes"],
                 ["bookings", "Reservas y revisión manual"],
+                ["clients", "Clientes manuales"],
                 ["sessions", "Tipos de sesión y Throne"],
               ] as const
             ).map(([key, label]) => (
@@ -250,6 +260,17 @@ export function AdminDashboard() {
                 ))
               )}
             </section>
+          )}
+
+          {tab === "clients" && (
+            <AdminManualClients
+              sessionTypes={data.sessionTypes}
+              clients={data.clients ?? []}
+              manualPayments={data.manualPayments ?? []}
+              auditLog={data.auditLog ?? []}
+              onFeedback={setFeedback}
+              onRefresh={loadOverview}
+            />
           )}
 
           {tab === "sessions" && (

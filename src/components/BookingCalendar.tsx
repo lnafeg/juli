@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, ChevronLeft, ChevronRight, RefreshCw } from "lucide-react";
 import { formatConvertedEstimate, useTributeCurrency } from "@/lib/currency-client";
 import type { PublicSlotDTO } from "@/server/types";
+import { BookingEmptyState } from "./BookingEmptyState";
 import { BookingHoldPanel, type ActiveHoldDTO } from "./BookingHoldPanel";
 import { TurnstileWidget } from "./TurnstileWidget";
 
@@ -25,6 +26,9 @@ interface SessionTypeItem {
 interface AvailabilityPayload {
   weekStartAr: string;
   weekEndAr: string;
+  minWeekStartAr?: string;
+  maxWeekStartAr?: string;
+  maxWeeksAhead?: number;
   argentinaTimezone: string;
   hostTimezone?: string;
   hostLocationLabel?: string;
@@ -237,13 +241,7 @@ export function BookingCalendar() {
           </div>
         </div>
 
-        {data && data.sessionTypes.length === 0 && !loading && !loadError && (
-          <div className="mt-6 border hairline-gold bg-void p-6 text-sm leading-relaxed text-mist">
-            Todavía no hay franjas de sesiones abiertas para reserva directa. Empezá con el tributo
-            inicial <strong className="text-ivory">In1tial (30,85 €)</strong> en Throne o consultá
-            próximas aperturas en <strong className="text-ivory">@JuliBr4tty</strong>.
-          </div>
-        )}
+        {data && data.sessionTypes.length === 0 && !loading && !loadError && <BookingEmptyState />}
 
         {/* Selector de tipo de sesión */}
         {data && data.sessionTypes.length > 0 && (
@@ -282,46 +280,61 @@ export function BookingCalendar() {
           </div>
         )}
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={!weekStart || loading}
-              onClick={() => weekStart && setWeekStart(shiftDateStr(weekStart, -7))}
-              aria-label="Semana anterior"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border hairline-subtle bg-void text-ivory transition-colors hover:border-gold disabled:opacity-40"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span className="px-2 text-sm font-medium text-ivory tabular-nums">
-              {data ? `${data.weekStartAr} — ${data.weekEndAr}` : "Cargando semana..."}
-            </span>
-            <button
-              type="button"
-              disabled={!weekStart || loading}
-              onClick={() => weekStart && setWeekStart(shiftDateStr(weekStart, 7))}
-              aria-label="Semana siguiente"
-              className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border hairline-subtle bg-void text-ivory transition-colors hover:border-gold disabled:opacity-40"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+        {data && data.sessionTypes.length > 0 && (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={
+                  !weekStart ||
+                  loading ||
+                  Boolean(data.minWeekStartAr && weekStart <= data.minWeekStartAr)
+                }
+                onClick={() => weekStart && setWeekStart(shiftDateStr(weekStart, -7))}
+                aria-label="Semana anterior"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border hairline-subtle bg-void text-ivory transition-colors hover:border-gold disabled:opacity-40"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <span className="px-2 text-sm font-medium text-ivory tabular-nums">
+                {`${data.weekStartAr} — ${data.weekEndAr}`}
+              </span>
+              <button
+                type="button"
+                disabled={
+                  !weekStart ||
+                  loading ||
+                  Boolean(data.maxWeekStartAr && weekStart >= data.maxWeekStartAr)
+                }
+                onClick={() => weekStart && setWeekStart(shiftDateStr(weekStart, 7))}
+                aria-label="Semana siguiente"
+                className="inline-flex min-h-[44px] min-w-[44px] items-center justify-center border hairline-subtle bg-void text-ivory transition-colors hover:border-gold disabled:opacity-40"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              {data.maxWeeksAhead && (
+                <span className="hidden text-xs text-mist sm:inline">
+                  (hasta {data.maxWeeksAhead} semanas)
+                </span>
+              )}
+            </div>
 
-          <div className="flex flex-wrap items-center gap-3 text-xs text-mist">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 bg-emerald-400" /> Libre
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 bg-amber-400" /> Quedan X
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 bg-crimson-bright" /> Completo
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 bg-white/25" /> Cerrado
-            </span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-mist">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 bg-emerald-400" /> Libre
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 bg-amber-400" /> Últimos cupos
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 bg-crimson-bright" /> Completo
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 bg-white/25" /> Cerrado
+              </span>
+            </div>
           </div>
-        </div>
+        )}
 
         {loadError ? (
           <div className="mt-6 border hairline-gold bg-void p-6 text-sm leading-relaxed text-mist">
@@ -332,9 +345,9 @@ export function BookingCalendar() {
             <RefreshCw className="h-4 w-4 animate-spin text-gold" />
             <span>Cargando franjas disponibles...</span>
           </div>
-        ) : (
+        ) : data && data.sessionTypes.length > 0 ? (
           <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-7">
-            {data?.days.map((day) => (
+            {data.days.map((day) => (
               <div key={day.dateAr} className="flex flex-col border hairline-subtle bg-void/85 p-3.5">
                 <p className="border-b hairline-subtle pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-gold">
                   {formatDayHeader(day.dateAr)}
@@ -352,7 +365,9 @@ export function BookingCalendar() {
                         slot.status === "libre"
                           ? "Libre"
                           : slot.status === "quedan_x"
-                            ? `Quedan ${slot.remaining}`
+                            ? slot.remaining === 1
+                              ? "Último cupo"
+                              : `Quedan ${slot.remaining}`
                             : slot.status === "completo"
                               ? "Completo"
                               : "Cerrado";
@@ -398,7 +413,7 @@ export function BookingCalendar() {
               </div>
             ))}
           </div>
-        )}
+        ) : null}
 
         {selectedSlot && activeType && !hold && (
           <div className="mt-8 border hairline-gold bg-void p-6 sm:p-8">

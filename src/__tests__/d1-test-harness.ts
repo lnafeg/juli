@@ -70,9 +70,14 @@ export class TestD1Database implements DbLike {
       path.resolve(process.cwd(), "migrations/0003_host_settings_and_guards.sql"),
       "utf8"
     );
+    const m4 = fs.readFileSync(
+      path.resolve(process.cwd(), "migrations/0004_manual_clients_and_auth.sql"),
+      "utf8"
+    );
     this.sqlite.exec(m1);
     this.sqlite.exec(m2);
     this.sqlite.exec(m3);
+    this.sqlite.exec(m4);
   }
 
   prepare(query: string): DbPreparedStatement {

@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { LogOut, ShieldCheck, Trash2 } from "lucide-react";
+import { TimezoneSelect } from "./TimezoneSelect";
 
 export interface LinkedBookingDTO {
   id: string;
@@ -11,13 +12,25 @@ export interface LinkedBookingDTO {
   expected_item_name: string;
 }
 
+export interface ManualPaymentDTO {
+  id: string;
+  paid_at: string;
+  amount_minor: number;
+  currency: string;
+  is_credit: number;
+  note: string;
+  booking_id: string | null;
+}
+
 interface AccountProfileEditorProps {
   alias: string;
   email: string;
   telegramHandle: string;
   timezone: string;
   limitsNotes: string;
+  hasVerifiedPayment: boolean;
   bookings: LinkedBookingDTO[];
+  manualPayments: ManualPaymentDTO[];
   busy: boolean;
   onChangeField: (
     field: "alias" | "email" | "telegramHandle" | "timezone" | "limitsNotes",
@@ -34,7 +47,9 @@ export function AccountProfileEditor({
   telegramHandle,
   timezone,
   limitsNotes,
+  hasVerifiedPayment,
   bookings,
+  manualPayments,
   busy,
   onChangeField,
   onSave,
@@ -45,6 +60,27 @@ export function AccountProfileEditor({
 
   return (
     <div className="mt-8 space-y-8">
+      <div
+        className={`border px-4 py-3 text-xs leading-relaxed ${
+          hasVerifiedPayment
+            ? "hairline-gold bg-surface text-ivory"
+            : "hairline-subtle bg-void text-mist"
+        }`}
+      >
+        {hasVerifiedPayment ? (
+          <span>
+            Estado: <strong className="text-gold">Pago verificado</strong>. Tu cuenta tiene
+            reservas o crédito registrado.
+          </span>
+        ) : (
+          <span>
+            Estado: <strong className="text-ivory">Cuenta básica sin privilegios</strong>. Tener
+            cuenta no da acceso a Juli ni prioridad en agenda hasta confirmar un tributo o reserva
+            en Throne.
+          </span>
+        )}
+      </div>
+
       <form onSubmit={onSave} className="space-y-5 border hairline-gold bg-surface p-6 sm:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b hairline-subtle pb-4">
           <div className="flex items-center gap-2 text-gold">
@@ -57,7 +93,7 @@ export function AccountProfileEditor({
             className="inline-flex min-h-[40px] items-center gap-1.5 border hairline-subtle px-3 text-xs text-mist hover:text-ivory"
           >
             <LogOut className="h-3.5 w-3.5" />
-            <span>Salir</span>
+            <span>Cerrar sesión</span>
           </button>
         </div>
 
@@ -73,7 +109,7 @@ export function AccountProfileEditor({
           </label>
 
           <label className="block text-xs text-mist">
-            Email (opcional)
+            Email (opcional; recomendado para recuperación)
             <input
               type="email"
               value={email}
@@ -94,10 +130,9 @@ export function AccountProfileEditor({
 
           <label className="block text-xs text-mist">
             Zona horaria
-            <input
+            <TimezoneSelect
               value={timezone}
-              onChange={(e) => onChangeField("timezone", e.target.value)}
-              className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+              onChange={(val) => onChangeField("timezone", val)}
             />
           </label>
         </div>
@@ -120,6 +155,28 @@ export function AccountProfileEditor({
           {busy ? "Guardando..." : "Guardar cambios"}
         </button>
       </form>
+
+      {manualPayments.length > 0 && (
+        <section className="border hairline-gold bg-surface p-6">
+          <h2 className="font-display text-2xl text-ivory">Pagos registrados y crédito</h2>
+          <ul className="mt-4 divide-y divide-white/10 text-sm">
+            {manualPayments.map((mp) => (
+              <li key={mp.id} className="flex flex-wrap justify-between gap-2 py-3">
+                <div>
+                  <span className="font-medium text-ivory">
+                    {mp.paid_at} — {(mp.amount_minor / 100).toFixed(2).replace(".", ",")}{" "}
+                    {mp.currency}
+                  </span>
+                  {mp.note && <p className="text-xs text-mist">{mp.note}</p>}
+                </div>
+                <span className="text-xs uppercase tracking-[0.12em] text-gold">
+                  {mp.is_credit ? "Crédito disponible" : "Aplicado a cita"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {bookings.length > 0 && (
         <section className="border hairline-subtle bg-surface p-6">

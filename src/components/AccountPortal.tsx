@@ -2,9 +2,13 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { KeyRound, Mail } from "lucide-react";
 import type { UserProfileDTO } from "@/server/types";
-import { AccountProfileEditor, type LinkedBookingDTO } from "./AccountProfileEditor";
+import { AccountAuthForms } from "./AccountAuthForms";
+import {
+  AccountProfileEditor,
+  type LinkedBookingDTO,
+  type ManualPaymentDTO,
+} from "./AccountProfileEditor";
 
 function bytesToBase64Url(buf: ArrayBuffer): string {
   const bytes = new Uint8Array(buf);
@@ -23,12 +27,16 @@ function base64UrlToUint8(val: string): Uint8Array {
 }
 
 export function AccountPortal() {
+  const [authTab, setAuthTab] = useState<"login" | "register" | "post_payment">("login");
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfileDTO | null>(null);
   const [bookings, setBookings] = useState<LinkedBookingDTO[]>([]);
+  const [manualPayments, setManualPayments] = useState<ManualPaymentDTO[]>([]);
+
   const [bookingId, setBookingId] = useState("");
   const [statusToken, setStatusToken] = useState("");
-
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [loginEmail, setLoginEmail] = useState("");
   const [alias, setAlias] = useState("");
   const [email, setEmail] = useState("");
   const [telegramHandle, setTelegramHandle] = useState("");
@@ -47,13 +55,15 @@ export function AccountPortal() {
         const json = (await res.json()) as {
           profile: UserProfileDTO;
           bookings: LinkedBookingDTO[];
+          manualPayments?: ManualPaymentDTO[];
         };
         setProfile(json.profile);
         setBookings(json.bookings || []);
+        setManualPayments(json.manualPayments || []);
         setAlias(json.profile.alias);
         setEmail(json.profile.email || "");
         setTelegramHandle(json.profile.telegramHandle || "");
-        setTimezone(json.profile.timezone || "UTC");
+        setTimezone(json.profile.timezone || "America/Argentina/Buenos_Aires");
         setLimitsNotes(json.profile.limitsNotes || "");
       } else {
         setProfile(null);
@@ -77,11 +87,28 @@ export function AccountPortal() {
     const qBookingId = params.get("bookingId");
     const qToken = params.get("token");
     const qMagic = params.get("magic_token");
+    const qClaim = params.get("claim_token");
 
-    if (qBookingId) setBookingId(qBookingId);
-    if (qToken) setStatusToken(qToken);
+    if (qBookingId || qToken) {
+      if (qBookingId) setBookingId(qBookingId);
+      if (qToken) setStatusToken(qToken);
+      setAuthTab("post_payment");
+    }
 
-    if (qMagic) {
+    if (qClaim) {
+      fetch(`/api/account/claim?token=${encodeURIComponent(qClaim)}`, { credentials: "include" })
+        .then(async (res) => {
+          const json = (await res.json()) as { ok?: boolean; error?: string };
+          if (!res.ok || !json.ok) {
+            setError(json.error || "El enlace de reclamación expiró o ya fue usado.");
+          } else {
+            setMessage("Cuenta reclamada correctamente. Podés completar tu email o passkey.");
+            window.history.replaceState({}, "", "/mi-acceso/");
+          }
+        })
+        .catch(() => setError("Error al validar el enlace de reclamación."))
+        .finally(() => loadSession());
+    } else if (qMagic) {
       fetch(`/api/account/magic-link?token=${encodeURIComponent(qMagic)}`, {
         credentials: "include",
       })
@@ -101,7 +128,117 @@ export function AccountPortal() {
     }
   }, [loadSession]);
 
-  const handleRequestMagicLink = async (e: React.FormEvent) => {
+  const handleLoginMagic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/account/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: loginEmail }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace.");
+      else setMessage(json.message || "Revisá tu correo para iniciar sesión.");
+    } catch {
+      setError("Error de red al solicitar acceso.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePasskeyLogin = async () => {
+    if (!window.PublicKeyCredential) {
+      setError("Tu navegador no soporta passkeys. Usá el enlace mágico por email.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const optRes = await fetch("/api/account/passkey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "login-options" }),
+      });
+      const opts = (await optRes.json()) as { ok?: boolean; challenge?: string; rpId?: string };
+      if (!optRes.ok || !opts.ok || !opts.challenge) {
+        setError("No se pudo iniciar sesión con passkey.");
+        return;
+      }
+
+      const cred = (await navigator.credentials.get({
+        publicKey: {
+          challenge: base64UrlToUint8(opts.challenge) as unknown as BufferSource,
+          rpId: opts.rpId,
+          userVerification: "preferred",
+          timeout: 60000,
+        },
+      })) as PublicKeyCredential | null;
+      if (!cred) {
+        setError("Acceso con passkey cancelado.");
+        return;
+      }
+
+      const resp = cred.response as AuthenticatorAssertionResponse;
+      const verRes = await fetch("/api/account/passkey", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "login-verify",
+          challenge: opts.challenge,
+          credentialId: cred.id,
+          clientDataJSON: bytesToBase64Url(resp.clientDataJSON),
+          authenticatorData: bytesToBase64Url(resp.authenticatorData),
+          signature: bytesToBase64Url(resp.signature),
+        }),
+      });
+      const verified = (await verRes.json()) as { ok?: boolean; error?: string };
+      if (!verRes.ok || !verified.ok) {
+        setError(verified.error || "Passkey no reconocida.");
+        return;
+      }
+      setMessage("Sesión iniciada con passkey.");
+      await loadSession();
+    } catch {
+      setError("No se pudo autenticar con passkey en este dispositivo.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePreRegisterMagic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setMessage(null);
+    try {
+      const res = await fetch("/api/account/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          alias,
+          email,
+          telegramHandle,
+          timezone,
+          limitsNotes,
+          turnstileToken,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!res.ok || !json.ok) setError(json.error || "No se pudo crear la cuenta.");
+      else setMessage(json.message || "Enviamos tu enlace mágico de confirmación.");
+    } catch {
+      setError("Error de red al crear tu cuenta.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePostPaymentMagic = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError(null);
@@ -121,11 +258,8 @@ export function AccountPortal() {
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) {
-        setError(json.error || "No se pudo enviar el enlace mágico.");
-        return;
-      }
-      setMessage("Enviamos tu enlace mágico de un solo uso (válido por 15 minutos). Revisá tu correo.");
+      if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace mágico.");
+      else setMessage("Enviamos tu enlace mágico de un solo uso (válido por 15 minutos).");
     } catch {
       setError("Error de red al solicitar el enlace mágico.");
     } finally {
@@ -133,23 +267,23 @@ export function AccountPortal() {
     }
   };
 
-  const handleRegisterPasskey = async () => {
+  const handleRegisterPasskey = async (mode: "pre" | "post") => {
     if (!window.PublicKeyCredential) {
-      setError("Tu navegador no soporta passkeys (WebAuthn). Usá el enlace mágico por email.");
+      setError("Tu navegador no soporta passkeys. Usá el enlace mágico por email.");
       return;
     }
     setBusy(true);
     setError(null);
     setMessage(null);
-
     try {
       const optRes = await fetch("/api/account/passkey", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "register-options",
-          bookingId,
-          statusToken,
+          action: mode === "pre" ? "pre-register-options" : "register-options",
+          bookingId: mode === "post" ? bookingId : undefined,
+          statusToken: mode === "post" ? statusToken : undefined,
+          turnstileToken: mode === "pre" ? turnstileToken : undefined,
           alias,
           email: email || undefined,
           telegramHandle,
@@ -184,7 +318,6 @@ export function AccountPortal() {
           timeout: 60000,
         },
       })) as PublicKeyCredential | null;
-
       if (!credential) {
         setError("Registro de passkey cancelado.");
         return;
@@ -224,8 +357,7 @@ export function AccountPortal() {
         setError(verified.error || "No se pudo completar el registro de passkey.");
         return;
       }
-
-      setMessage("Passkey creada y vinculada a tu reserva confirmada.");
+      setMessage("Passkey creada correctamente.");
       await loadSession();
     } catch {
       setError("No se pudo crear la passkey en este dispositivo.");
@@ -247,14 +379,11 @@ export function AccountPortal() {
         body: JSON.stringify({ alias, email, telegramHandle, timezone, limitsNotes }),
       });
       const json = (await res.json()) as { ok?: boolean; profile?: UserProfileDTO; error?: string };
-      if (!res.ok || !json.ok || !json.profile) {
-        setError(json.error || "No se pudo guardar el perfil.");
-        return;
+      if (!res.ok || !json.ok || !json.profile) setError(json.error || "No se pudo guardar.");
+      else {
+        setProfile(json.profile);
+        setMessage("Perfil actualizado.");
       }
-      setProfile(json.profile);
-      setMessage("Perfil actualizado.");
-    } catch {
-      setError("Error al actualizar tus datos.");
     } finally {
       setBusy(false);
     }
@@ -268,16 +397,15 @@ export function AccountPortal() {
 
   const handleDeleteAccount = async () => {
     setBusy(true);
-    setError(null);
     try {
       const res = await fetch("/api/account/me", { method: "DELETE", credentials: "include" });
-      if (!res.ok) {
-        setError("No se pudo eliminar la cuenta.");
-        return;
+      if (!res.ok) setError("No se pudo eliminar la cuenta.");
+      else {
+        setProfile(null);
+        setBookings([]);
+        setManualPayments([]);
+        setMessage("Cuenta y datos personales eliminados definitivamente.");
       }
-      setProfile(null);
-      setBookings([]);
-      setMessage("Tu cuenta, passkeys, sesiones y datos de perfil fueron eliminados definitivamente.");
     } finally {
       setBusy(false);
     }
@@ -304,11 +432,11 @@ export function AccountPortal() {
       </Link>
 
       <h1 className="mt-5 font-display text-4xl font-medium sm:text-5xl">
-        Acceso personal post-pago
+        Mi cuenta y acceso
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-mist">
-        No se crean cuentas antes de pagar. Este acceso se habilita únicamente con una reserva
-        confirmada en Throne — sin documentos ni datos de pago.
+        Podés reservar como invitado y activar tu cuenta después de pagar, o crearla antes de
+        reservar de forma opcional. Tener cuenta no da acceso a Juli ni prioridad hasta pagar.
       </p>
 
       {message && (
@@ -331,7 +459,9 @@ export function AccountPortal() {
           telegramHandle={telegramHandle}
           timezone={timezone}
           limitsNotes={limitsNotes}
+          hasVerifiedPayment={profile.hasVerifiedPayment}
           bookings={bookings}
+          manualPayments={manualPayments}
           busy={busy}
           onChangeField={handleFieldChange}
           onSave={handleSaveProfile}
@@ -339,111 +469,32 @@ export function AccountPortal() {
           onDelete={handleDeleteAccount}
         />
       ) : (
-        <form onSubmit={handleRequestMagicLink} className="mt-8 space-y-5 border hairline-gold bg-surface p-6 sm:p-8">
-          <h2 className="font-display text-2xl text-ivory">
-            Activar acceso con reserva confirmada
-          </h2>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label className="block text-xs text-mist">
-              ID de reserva confirmada *
-              <input
-                required
-                placeholder="bk_..."
-                value={bookingId}
-                onChange={(e) => setBookingId(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-
-            <label className="block text-xs text-mist">
-              Token de reserva *
-              <input
-                required
-                type="password"
-                value={statusToken}
-                onChange={(e) => setStatusToken(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-
-            <label className="block text-xs text-mist">
-              Alias *
-              <input
-                required
-                value={alias}
-                onChange={(e) => setAlias(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-
-            <label className="block text-xs text-mist">
-              Usuario de Telegram
-              <input
-                placeholder="@tuusuario"
-                value={telegramHandle}
-                onChange={(e) => setTelegramHandle(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-
-            <label className="block text-xs text-mist">
-              Email (requerido solo para enlace mágico; opcional con passkey)
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-
-            <label className="block text-xs text-mist">
-              Zona horaria
-              <input
-                value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-          </div>
-
-          <label className="block text-xs text-mist">
-            Notas de límites (opcional)
-            <textarea
-              rows={3}
-              value={limitsNotes}
-              onChange={(e) => setLimitsNotes(e.target.value)}
-              className="mt-1.5 w-full border hairline-subtle bg-void p-3 text-sm text-ivory"
-            />
-          </label>
-
-          <p className="border-l-2 border-gold/60 pl-3 text-xs leading-relaxed text-mist">
-            Aviso sobre recuperación: si creás tu acceso solo con <strong className="text-ivory">Passkey</strong>{" "}
-            sin indicar email y perdés ese dispositivo, no podremos recuperar la cuenta ni tu historial.
-            Si querés opción de recuperación, agregá un email opcional.
-          </p>
-
-          <div className="flex flex-wrap gap-3 pt-2">
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
-            >
-              <Mail className="h-4 w-4" />
-              <span>Enviar enlace mágico por email</span>
-            </button>
-
-            <button
-              type="button"
-              disabled={busy}
-              onClick={handleRegisterPasskey}
-              className="inline-flex min-h-[48px] items-center gap-2 border hairline-gold bg-void px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-gold hover:bg-elevated disabled:opacity-60"
-            >
-              <KeyRound className="h-4 w-4" />
-              <span>Registrar con Passkey (sin email)</span>
-            </button>
-          </div>
-        </form>
+        <AccountAuthForms
+          authTab={authTab}
+          onChangeTab={(next) => {
+            setAuthTab(next);
+            setError(null);
+          }}
+          loginEmail={loginEmail}
+          onChangeLoginEmail={setLoginEmail}
+          bookingId={bookingId}
+          onChangeBookingId={setBookingId}
+          statusToken={statusToken}
+          onChangeStatusToken={setStatusToken}
+          alias={alias}
+          email={email}
+          telegramHandle={telegramHandle}
+          timezone={timezone}
+          limitsNotes={limitsNotes}
+          onChangeField={handleFieldChange}
+          onTurnstileToken={setTurnstileToken}
+          busy={busy}
+          onLoginMagic={handleLoginMagic}
+          onPasskeyLogin={handlePasskeyLogin}
+          onPreRegisterMagic={handlePreRegisterMagic}
+          onPostPaymentMagic={handlePostPaymentMagic}
+          onRegisterPasskey={handleRegisterPasskey}
+        />
       )}
     </main>
   );

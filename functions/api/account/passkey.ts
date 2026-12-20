@@ -1,9 +1,17 @@
 import { buildSessionCookie } from "../../../src/server/account";
 import {
+  completePasskeyLogin,
   completePasskeyRegistration,
+  startPasskeyLogin,
   startPasskeyRegistration,
+  startPreBookingPasskeyRegistration,
 } from "../../../src/server/passkey";
-import { checkRateLimit, getClientIp, jsonResponse } from "../../../src/server/security";
+import {
+  checkRateLimit,
+  getClientIp,
+  jsonResponse,
+  verifyTurnstileToken,
+} from "../../../src/server/security";
 import type { PagesFunctionContext } from "../../_types";
 
 export async function onRequestPost(context: PagesFunctionContext): Promise<Response> {
@@ -14,7 +22,12 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   }
 
   let body: {
-    action?: "register-options" | "register-verify";
+    action?:
+      | "register-options"
+      | "pre-register-options"
+      | "register-verify"
+      | "login-options"
+      | "login-verify";
     bookingId?: string;
     statusToken?: string;
     alias?: string;
@@ -22,10 +35,13 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     telegramHandle?: string;
     timezone?: string;
     limitsNotes?: string;
+    turnstileToken?: string;
     challenge?: string;
     credentialId?: string;
     publicKeyJwk?: JsonWebKey;
     clientDataJSON?: string;
+    authenticatorData?: string;
+    signature?: string;
     transports?: string[];
   };
   try {
@@ -46,11 +62,33 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       timezone: body.timezone,
       limitsNotes: body.limitsNotes,
     });
+    if (!started.ok) return jsonResponse({ error: started.error }, started.statusCode);
+    return jsonResponse({
+      ok: true,
+      challenge: started.challenge,
+      userHandle: started.userHandle,
+      rpId: url.hostname,
+      rpName: "Goddess Juli",
+      expiresAt: started.expiresAt,
+    });
+  }
 
-    if (!started.ok) {
-      return jsonResponse({ error: started.error }, started.statusCode);
+  if (body.action === "pre-register-options") {
+    const ts = await verifyTurnstileToken(body.turnstileToken, ip, context.env);
+    if (!ts.ok) {
+      return jsonResponse(
+        { error: "Completá la verificación anti-bot antes de crear tu passkey.", code: ts.reason },
+        403
+      );
     }
-
+    const started = await startPreBookingPasskeyRegistration(context.env.DB, {
+      alias: body.alias || "",
+      email: body.email,
+      telegramHandle: body.telegramHandle,
+      timezone: body.timezone,
+      limitsNotes: body.limitsNotes,
+    });
+    if (!started.ok) return jsonResponse({ error: started.error }, started.statusCode);
     return jsonResponse({
       ok: true,
       challenge: started.challenge,
@@ -70,11 +108,29 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       expectedOrigin: url.origin,
       transports: body.transports,
     });
+    if (!completed.ok) return jsonResponse({ error: completed.error }, completed.statusCode);
+    return jsonResponse(
+      { ok: true, userId: completed.userId, expiresAt: completed.expiresAt },
+      200,
+      { "Set-Cookie": buildSessionCookie(completed.rawSessionToken, url.protocol === "https:") }
+    );
+  }
 
-    if (!completed.ok) {
-      return jsonResponse({ error: completed.error }, completed.statusCode);
-    }
+  if (body.action === "login-options") {
+    const started = await startPasskeyLogin(context.env.DB);
+    return jsonResponse({ ok: true, challenge: started.challenge, rpId: url.hostname });
+  }
 
+  if (body.action === "login-verify") {
+    const completed = await completePasskeyLogin(context.env.DB, {
+      challenge: body.challenge || "",
+      credentialId: body.credentialId || "",
+      clientDataJSON: body.clientDataJSON || "",
+      authenticatorData: body.authenticatorData || "",
+      signature: body.signature || "",
+      expectedOrigin: url.origin,
+    });
+    if (!completed.ok) return jsonResponse({ error: completed.error }, completed.statusCode);
     return jsonResponse(
       { ok: true, userId: completed.userId, expiresAt: completed.expiresAt },
       200,
