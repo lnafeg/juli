@@ -166,6 +166,7 @@ export function AdminInviteClaim() {
       const json = (await res.json()) as {
         ok?: boolean;
         email?: string;
+        emailVerified?: boolean;
         error?: string;
       };
       if (!res.ok || !json.ok) {
@@ -174,7 +175,9 @@ export function AdminInviteClaim() {
       }
       setValid(false);
       setMessage(
-        `Invitación reclamada para ${json.email}. Revisá tu correo para verificar la cuenta antes de entrar.`
+        json.emailVerified
+          ? `Acceso activado para ${json.email}. Ya podés entrar al panel.`
+          : `Invitación reclamada para ${json.email}. Revisá tu correo para verificar la cuenta antes de entrar.`
       );
     } catch {
       setError("Error de red al enviar el registro.");

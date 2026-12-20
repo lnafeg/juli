@@ -7,11 +7,29 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "goddess-juli-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_name": "goddess-juli-db-preview",
+      "database_id": "e314191a-da42-4a28-852a-8a5a0d24ea26",
       "migrations_dir": "migrations"
     }
   ],
+  "env": {
+    "preview": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "goddess-juli-db-preview",
+          "database_id": "e314191a-da42-4a28-852a-8a5a0d24ea26",
+          "migrations_dir": "migrations"
+        }
+      ],
+      "vars": {
+        "SITE_URL": "https://dev.goddess-juli.pages.dev",
+        "THRONE_WEBHOOK_MAX_SKEW_SECONDS": "300",
+        "BOOKING_HOLD_MINUTES": "15",
+        "ALLOW_DEV_ADMIN_BYPASS": "false"
+      }
+    }
+  },
   "vars": {
     "SITE_URL": "https://goddess-juli.pages.dev",
     "THRONE_WEBHOOK_MAX_SKEW_SECONDS": "300",

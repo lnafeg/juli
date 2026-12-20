@@ -130,6 +130,12 @@ export async function claimOwnerBootstrap(
     }
     email = cleanEmail;
     passwordHash = await hashAdminPassword(input.password);
+    // When Resend is not configured (e.g. preview) and the bootstrap email matches OWNER_ADMIN_EMAIL,
+    // possession of the single-use provisioning secret verifies ownership immediately.
+    const configuredOwner = (env.OWNER_ADMIN_EMAIL || "").trim().toLowerCase();
+    if (!env.RESEND_API_KEY && configuredOwner && email === configuredOwner) {
+      emailVerifiedAt = nowIso;
+    }
   }
 
   const adminId = randomId("adm");
@@ -169,7 +175,7 @@ export async function claimOwnerBootstrap(
     nowIso,
   });
 
-  if (input.mode === "google") {
+  if (emailVerifiedAt) {
     const session = await createAdminSession(db, adminId, nowIso);
     return {
       ok: true,
