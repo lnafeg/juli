@@ -12,10 +12,27 @@ import { enqueueNotification } from "./outbox";
 import type { AppEnv, DbLike } from "./types";
 
 export const ADMIN_SESSION_COOKIE_NAME = "gj_admin_session";
+const INVITE_CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // 32 chars, no O/0/I/1
+const INVITE_CODE_LENGTH = 24; // 24 * 5 = 120 bits of cryptographic entropy
 const INVITATION_TTL_HOURS = 72;
 const ADMIN_SESSION_TTL_DAYS = 7;
 const EMAIL_VERIFY_TTL_HOURS = 24;
 const PBKDF2_ITERATIONS = 100_000;
+
+export function generateReadableInviteCode(): string {
+  const bytes = new Uint8Array(INVITE_CODE_LENGTH);
+  crypto.getRandomValues(bytes);
+  let raw = "";
+  for (let i = 0; i < INVITE_CODE_LENGTH; i++) {
+    raw += INVITE_CODE_ALPHABET[bytes[i] & 31];
+  }
+  return raw.match(/.{1,4}/g)!.join("-");
+}
+
+export function normalizeInviteSecret(input: string | null | undefined): string {
+  if (!input || typeof input !== "string") return "";
+  return input.trim().replace(/[\s-]+/g, "").toUpperCase();
+}
 
 export interface GoogleIdentity {
   sub: string;
@@ -239,12 +256,13 @@ export async function createAdminInvitation(
   ok: true;
   invitationId: string;
   inviteUrl: string;
+  inviteCode: string;
   expiresAt: string;
 }> {
   const nowIso = input.nowIso ?? new Date().toISOString();
   const ttlHours = input.ttlHours ?? INVITATION_TTL_HOURS;
-  const rawToken = generateSecureToken(32);
-  const tokenHash = await sha256Hex(rawToken);
+  const inviteCode = generateReadableInviteCode();
+  const tokenHash = await sha256Hex(normalizeInviteSecret(inviteCode));
   const invitationId = randomId("ainv");
   const expiresAt = new Date(Date.parse(nowIso) + ttlHours * 3600_000).toISOString();
   const label = sanitizeShortText(input.label, 80) || "Invitación administradora";
@@ -270,7 +288,8 @@ export async function createAdminInvitation(
   return {
     ok: true,
     invitationId,
-    inviteUrl: `${baseUrl}/admin/invitacion/?token=${encodeURIComponent(rawToken)}`,
+    inviteUrl: `${baseUrl}/admin/invitacion/?token=${encodeURIComponent(inviteCode)}`,
+    inviteCode,
     expiresAt,
   };
 }
@@ -283,8 +302,9 @@ export async function inspectAdminInvitation(
   | { valid: true; label: string; expiresAt: string }
   | { valid: false; reason: "missing" | "invalid" | "expired" | "claimed" | "revoked" }
 > {
-  if (!rawToken || rawToken.trim().length < 16) return { valid: false, reason: "missing" };
-  const tokenHash = await sha256Hex(rawToken.trim());
+  const normalized = normalizeInviteSecret(rawToken);
+  if (normalized.length < 16) return { valid: false, reason: "missing" };
+  const tokenHash = await sha256Hex(normalized);
   const row = await db
     .prepare(
       `SELECT label, expires_at, claimed_at, revoked_at
@@ -332,8 +352,8 @@ export async function claimAdminInvitation(
   | { ok: false; error: string; status: number }
 > {
   const nowIso = input.nowIso ?? new Date().toISOString();
-  const rawToken = (input.token || "").trim();
-  if (rawToken.length < 16) {
+  const normalizedToken = normalizeInviteSecret(input.token);
+  if (normalizedToken.length < 16) {
     return { ok: false, error: "Invitación inválida.", status: 400 };
   }
 
@@ -365,7 +385,7 @@ export async function claimAdminInvitation(
     passwordHash = await hashAdminPassword(input.password);
   }
 
-  const tokenHash = await sha256Hex(rawToken);
+  const tokenHash = await sha256Hex(normalizedToken);
   const consumeRes = await db
     .prepare(
       `UPDATE admin_invitations

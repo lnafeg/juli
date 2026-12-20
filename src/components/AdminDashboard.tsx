@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { RefreshCw, ShieldAlert } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import {
   AdminScheduleTabs,
   type AdminException,
@@ -17,6 +17,7 @@ import {
 } from "./AdminManualClients";
 import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedule";
 import { AdminAccessPanel } from "./AdminAccessPanel";
+import { AdminLoginGate } from "./AdminLoginGate";
 
 interface AdminBooking {
   id: string;
@@ -152,10 +153,7 @@ export function AdminDashboard() {
       {loading && !data ? (
         <p className="mt-8 text-sm text-mist">Cargando panel...</p>
       ) : authError ? (
-        <div className="mt-8 flex items-start gap-3 border hairline-gold bg-surface p-6 text-sm text-mist">
-          <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0 text-gold" />
-          <p>{authError}</p>
-        </div>
+        <AdminLoginGate authError={authError} onAuthenticated={loadOverview} />
       ) : data ? (
         <>
           <div className="mt-6 flex flex-wrap gap-2 border-b hairline-subtle pb-4">

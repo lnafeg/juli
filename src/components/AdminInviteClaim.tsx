@@ -185,7 +185,14 @@ export function AdminInviteClaim() {
 
   return (
     <main className="mx-auto max-w-lg px-5 py-16 text-ivory">
-      <div className="flex items-center gap-2 text-gold">
+      <Link
+        href="/"
+        className="inline-flex min-h-[40px] items-center text-xs uppercase tracking-[0.16em] text-gold hover:underline"
+      >
+        ← Volver a Goddess Juli
+      </Link>
+
+      <div className="mt-4 flex items-center gap-2 text-gold">
         <ShieldCheck className="h-5 w-5" />
         <span className="text-xs uppercase tracking-[0.16em]">Acceso privado</span>
       </div>

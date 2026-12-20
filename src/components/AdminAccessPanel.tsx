@@ -34,7 +34,10 @@ export function AdminAccessPanel({ onFeedback }: AdminAccessPanelProps) {
   const [invitations, setInvitations] = useState<InvitationRow[]>([]);
   const [accounts, setAccounts] = useState<AdminAccountRow[]>([]);
   const [label, setLabel] = useState("Invitación para Juli");
-  const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
+  const [generatedInvite, setGeneratedInvite] = useState<{
+    inviteUrl: string;
+    inviteCode: string;
+  } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -76,14 +79,15 @@ export function AdminAccessPanel({ onFeedback }: AdminAccessPanelProps) {
       const json = (await res.json()) as {
         ok?: boolean;
         inviteUrl?: string;
+        inviteCode?: string;
         error?: string;
       };
-      if (!res.ok || !json.ok || !json.inviteUrl) {
+      if (!res.ok || !json.ok || !json.inviteUrl || !json.inviteCode) {
         onFeedback(json.error || "No se pudo generar la invitación.");
         return;
       }
-      setGeneratedUrl(json.inviteUrl);
-      onFeedback("Invitación de un solo uso creada (72 h). Copiala y enviala ahora.");
+      setGeneratedInvite({ inviteUrl: json.inviteUrl, inviteCode: json.inviteCode });
+      onFeedback("Invitación de un solo uso creada (72 h). Copiá el enlace o el código ahora.");
       await load();
     } finally {
       setBusy(false);
@@ -131,8 +135,9 @@ export function AdminAccessPanel({ onFeedback }: AdminAccessPanelProps) {
           <h2 className="font-display text-2xl">Invitación de administradora (un solo uso)</h2>
         </div>
         <p className="text-xs leading-relaxed text-mist">
-          El token se guarda únicamente como hash y caduca a las 72 horas. Al reclamarse se destruye
-          automáticamente y nadie más puede registrarse como administradora sin otra invitación.
+          El enlace principal y el código de respaldo son el mismo secreto de un solo uso y caducan
+          a las 72 horas. Compartilos únicamente con quien deba ser administradora; al reclamarse
+          por cualquiera de las dos vías, la otra queda anulada automáticamente.
         </p>
 
         <div className="flex flex-wrap items-end gap-3">
@@ -149,28 +154,58 @@ export function AdminAccessPanel({ onFeedback }: AdminAccessPanelProps) {
             disabled={busy}
             className="min-h-[42px] bg-crimson px-5 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
           >
-            Generar enlace (72 h)
+            Generar invitación (72 h)
           </button>
         </div>
 
-        {generatedUrl && (
-          <div className="space-y-2 border hairline-gold bg-void p-4">
+        {generatedInvite && (
+          <div className="space-y-4 border hairline-gold bg-void p-4">
             <p className="text-xs font-semibold text-gold">
-              Copiá y enviá este enlace ahora (no se volverá a mostrar):
+              Compartilo solo con quien deba ser administradora (no se volverá a mostrar):
             </p>
-            <div className="flex flex-wrap items-center gap-2">
-              <code className="flex-1 break-all text-xs text-ivory">{generatedUrl}</code>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard.writeText(generatedUrl);
-                  onFeedback("Enlace de invitación copiado al portapapeles.");
-                }}
-                className="inline-flex min-h-[38px] items-center gap-1.5 border hairline-gold px-3 text-xs text-gold"
-              >
-                <Copy className="h-3.5 w-3.5" />
-                Copiar
-              </button>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-mist">
+                Enlace principal (recomendado — 2 toques)
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="flex-1 break-all text-xs text-ivory">
+                  {generatedInvite.inviteUrl}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(generatedInvite.inviteUrl);
+                    onFeedback("Enlace de invitación copiado al portapapeles.");
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 border hairline-gold px-3 text-xs text-gold"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copiar enlace
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-1.5 border-t hairline-subtle pt-3">
+              <p className="text-[11px] uppercase tracking-[0.12em] text-mist">
+                Código de respaldo (para pegar en /admin → Acceso)
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
+                <code className="flex-1 font-mono text-sm tracking-wider text-ivory">
+                  {generatedInvite.inviteCode}
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard.writeText(generatedInvite.inviteCode);
+                    onFeedback("Código de respaldo copiado al portapapeles.");
+                  }}
+                  className="inline-flex min-h-[38px] items-center gap-1.5 border hairline-subtle px-3 text-xs text-ivory hover:border-gold hover:text-gold"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  Copiar código
+                </button>
+              </div>
             </div>
           </div>
         )}

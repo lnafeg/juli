@@ -35,6 +35,7 @@ export interface AppEnv {
   CF_ACCESS_AUD?: string;
   ADMIN_ALLOWED_EMAILS?: string;
   OWNER_ADMIN_EMAIL?: string;
+  OWNER_BOOTSTRAP_SECRET?: string;
   OWNER_NOTIFY_EMAIL?: string;
   GOOGLE_OAUTH_CLIENT_ID?: string;
   GOOGLE_OAUTH_CLIENT_SECRET?: string;

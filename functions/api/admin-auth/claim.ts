@@ -3,6 +3,10 @@ import {
   claimAdminInvitation,
 } from "../../../src/server/admin-auth";
 import {
+  claimOwnerBootstrap,
+  isValidOwnerBootstrapSecret,
+} from "../../../src/server/admin-bootstrap";
+import {
   checkRateLimit,
   getClientIp,
   jsonResponse,
@@ -31,14 +35,26 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   }
 
   const mode = body.mode === "google" ? "google" : "password";
-  const res = await claimAdminInvitation(context.env.DB, context.env, {
-    token: body.token || "",
-    mode,
-    idToken: body.idToken,
-    email: body.email,
-    password: body.password,
-    displayName: body.displayName,
-  });
+  const rawToken = body.token || "";
+
+  const res = isValidOwnerBootstrapSecret(rawToken, context.env)
+    ? await claimOwnerBootstrap(context.env.DB, context.env, {
+        secret: rawToken,
+        mode,
+        idToken: body.idToken,
+        email: body.email,
+        password: body.password,
+        displayName: body.displayName,
+      })
+    : await claimAdminInvitation(context.env.DB, context.env, {
+        token: rawToken,
+        mode,
+        idToken: body.idToken,
+        email: body.email,
+        password: body.password,
+        displayName: body.displayName,
+      });
+
   if (!res.ok) {
     return jsonResponse({ error: res.error }, res.status);
   }

@@ -1,4 +1,8 @@
+import fs from "node:fs";
+import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
+import { onRequestPost as validateCodePost } from "../../functions/api/admin-auth/validate-code";
+import type { PagesFunctionContext } from "../../functions/_types";
 import {
   ADMIN_SESSION_COOKIE_NAME,
   claimAdminInvitation,
@@ -10,6 +14,7 @@ import {
   verifyAdminEmailToken,
   type GoogleVerifier,
 } from "../server/admin-auth";
+import { claimOwnerBootstrap, validateAdminAccessCode } from "../server/admin-bootstrap";
 import { verifyCloudflareAccessAdmin } from "../server/security";
 import type { AppEnv } from "../server/types";
 import { TestD1Database } from "./d1-test-harness";
@@ -266,5 +271,182 @@ describe("Invitación de administradora de un solo uso y sesiones revocables", (
       googleVerifier: mockGoogle,
     });
     expect(recover.ok).toBe(true);
+  });
+
+  it("invitación híbrida: código pegable reclama, enlace y código no pueden reclamarse ambos, y código caducado/reutilizado falla", async () => {
+    const now = "2026-12-20T18:00:00.000Z";
+    const inv = await createAdminInvitation(db, env, {
+      label: "Juli híbrida",
+      createdByEmail: "antonio@owner.test",
+      nowIso: now,
+    });
+
+    // Readable grouped code: 6 groups of 4 chars
+    expect(inv.inviteCode).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){5}$/);
+    const urlToken = extractParam(inv.inviteUrl, "token");
+    expect(urlToken).toBe(inv.inviteCode);
+
+    // Pasting with spaces and lowercase works
+    const messyCode = `  ${inv.inviteCode.toLowerCase().replace(/-/g, " ")}  `;
+    const checked = await validateAdminAccessCode(db, env, messyCode, now);
+    expect(checked.valid).toBe(true);
+
+    // Claiming via pasted code succeeds...
+    const claimByCode = await claimAdminInvitation(db, env, {
+      token: messyCode,
+      mode: "google",
+      idToken: "valid-juli-google",
+      nowIso: now,
+      googleVerifier: mockGoogle,
+    });
+    expect(claimByCode.ok).toBe(true);
+
+    // ...and immediately kills the link (and vice versa)
+    const claimByLinkAfter = await claimAdminInvitation(db, env, {
+      token: urlToken,
+      mode: "google",
+      idToken: "valid-attacker-google",
+      nowIso: now,
+      googleVerifier: mockGoogle,
+    });
+    expect(claimByLinkAfter.ok).toBe(false);
+    if (!claimByLinkAfter.ok) expect(claimByLinkAfter.status).toBe(409);
+
+    // Reverse check: link first kills code
+    const inv2 = await createAdminInvitation(db, env, {
+      createdByEmail: "antonio@owner.test",
+      nowIso: now,
+    });
+    const claimByLink = await claimAdminInvitation(db, env, {
+      token: extractParam(inv2.inviteUrl, "token"),
+      mode: "google",
+      idToken: "valid-juli-google",
+      nowIso: now,
+      googleVerifier: mockGoogle,
+    });
+    expect(claimByLink.ok).toBe(true);
+
+    const claimByCodeAfter = await claimAdminInvitation(db, env, {
+      token: inv2.inviteCode,
+      mode: "google",
+      idToken: "valid-attacker-google",
+      nowIso: now,
+      googleVerifier: mockGoogle,
+    });
+    expect(claimByCodeAfter.ok).toBe(false);
+    if (!claimByCodeAfter.ok) expect(claimByCodeAfter.status).toBe(409);
+
+    // Expired code fails
+    const inv3 = await createAdminInvitation(db, env, {
+      createdByEmail: "antonio@owner.test",
+      nowIso: now,
+    });
+    const expiredAt = new Date(Date.parse(now) + 73 * 3600_000).toISOString();
+    const expiredRes = await claimAdminInvitation(db, env, {
+      token: inv3.inviteCode,
+      mode: "google",
+      idToken: "valid-juli-google",
+      nowIso: expiredAt,
+      googleVerifier: mockGoogle,
+    });
+    expect(expiredRes.ok).toBe(false);
+    if (!expiredRes.ok) expect(expiredRes.status).toBe(409);
+  });
+
+  it("validate-code exige Turnstile, limita intentos repetidos (429) y arranque de propietario solo funciona una vez en base vacía", async () => {
+    const bootstrapSecret = "BOOT-9X4M-7K2P-8Q3R-5T6V-2W9Z";
+    const envWithBootstrap: AppEnv = {
+      ...env,
+      OWNER_BOOTSTRAP_SECRET: bootstrapSecret,
+      TURNSTILE_BYPASS_TOKEN: "test-turnstile-bypass-ok",
+    };
+
+    const makeCtx = (body: Record<string, unknown>, ip = "203.0.113.10"): PagesFunctionContext => ({
+      request: new Request("https://goddess-juli.pages.dev/api/admin-auth/validate-code", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "CF-Connecting-IP": ip,
+        },
+        body: JSON.stringify(body),
+      }),
+      env: envWithBootstrap,
+      params: {},
+      waitUntil: () => {},
+    });
+
+    // Rejects without Turnstile token
+    const noTs = await validateCodePost(makeCtx({ code: bootstrapSecret }));
+    expect(noTs.status).toBe(400);
+
+    // Accepts valid bootstrap secret with valid Turnstile
+    const okRes = await validateCodePost(
+      makeCtx({ code: bootstrapSecret, turnstileToken: "test-turnstile-bypass-ok" })
+    );
+    expect(okRes.status).toBe(200);
+    const okJson = (await okRes.json()) as { ok: boolean; kind: string };
+    expect(okJson.ok).toBe(true);
+    expect(okJson.kind).toBe("owner_bootstrap");
+
+    // Bootstrap owner succeeds once in empty DB
+    const now = "2026-12-20T18:00:00.000Z";
+    const ownerClaim = await claimOwnerBootstrap(db, envWithBootstrap, {
+      secret: bootstrapSecret,
+      mode: "google",
+      idToken: "valid-juli-google",
+      nowIso: now,
+      googleVerifier: mockGoogle,
+    });
+    expect(ownerClaim.ok).toBe(true);
+    if (!ownerClaim.ok || !ownerClaim.sessionToken) return;
+
+    // Owner session authorizes with role='owner'
+    const ownerReq = new Request("https://goddess-juli.pages.dev/api/admin/invitations", {
+      headers: { Cookie: `${ADMIN_SESSION_COOKIE_NAME}=${encodeURIComponent(ownerClaim.sessionToken)}` },
+    });
+    const ownerAuth = await verifyCloudflareAccessAdmin(
+      ownerReq,
+      envWithBootstrap,
+      fetch,
+      Math.floor(Date.parse(now) / 1000)
+    );
+    expect(ownerAuth.authorized).toBe(true);
+    expect(ownerAuth.role).toBe("owner");
+
+    // Second bootstrap attempt fails permanently (409)
+    const secondOwner = await claimOwnerBootstrap(db, envWithBootstrap, {
+      secret: bootstrapSecret,
+      mode: "google",
+      idToken: "valid-attacker-google",
+      nowIso: now,
+      googleVerifier: mockGoogle,
+    });
+    expect(secondOwner.ok).toBe(false);
+    if (!secondOwner.ok) expect(secondOwner.status).toBe(409);
+
+    // Repeated invalid code attempts trigger 429 rate limit
+    let lastStatus = 0;
+    for (let i = 0; i < 12; i++) {
+      const r = await validateCodePost(
+        makeCtx(
+          { code: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX", turnstileToken: "test-turnstile-bypass-ok" },
+          "198.51.100.77"
+        )
+      );
+      lastStatus = r.status;
+    }
+    expect(lastStatus).toBe(429);
+
+    // UI copy guards: no "hash" jargon in AdminAccessPanel and back link present in AdminInviteClaim
+    const accessPanelSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminAccessPanel.tsx"),
+      "utf8"
+    );
+    expect(accessPanelSrc.toLowerCase()).not.toContain("hash");
+    const inviteClaimSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminInviteClaim.tsx"),
+      "utf8"
+    );
+    expect(inviteClaimSrc).toContain('href="/"');
   });
 });
