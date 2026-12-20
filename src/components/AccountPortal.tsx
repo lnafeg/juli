@@ -137,7 +137,7 @@ export function AccountPortal() {
       const res = await fetch("/api/account/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: loginEmail }),
+        body: JSON.stringify({ email: loginEmail, turnstileToken }),
       });
       const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
       if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace.");
@@ -255,6 +255,7 @@ export function AccountPortal() {
           telegramHandle,
           timezone,
           limitsNotes,
+          turnstileToken,
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };

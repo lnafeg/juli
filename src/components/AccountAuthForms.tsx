@@ -94,6 +94,8 @@ export function AccountAuthForms({
             />
           </label>
 
+          <TurnstileWidget key="login-ts" onToken={onTurnstileToken} />
+
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"
@@ -262,6 +264,7 @@ export function AccountAuthForms({
               />
             </label>
           </div>
+          <TurnstileWidget key="post-ts" onToken={onTurnstileToken} />
           <div className="flex flex-wrap gap-3">
             <button
               type="submit"

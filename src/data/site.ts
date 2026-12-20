@@ -312,7 +312,7 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
   {
     question: "¿Necesito crear cuenta antes de pagar?",
     answer:
-      "No. Recién después de que tu reserva está confirmada podés activar tu acceso con enlace mágico o passkey para guardar alias, Telegram, zona horaria y notas de límites — y borrar tus datos cuando quieras.",
+      "No. Podés reservar como invitado y activar tu cuenta después de pagar, o crearla de forma opcional antes de reservar para guardar alias, Telegram, zona horaria y notas de límites. Tener cuenta no otorga acceso a Juli ni prioridad hasta confirmar un pago, y podés borrar tus datos cuando quieras.",
   },
   {
     question: "¿Qué horarios y límites aplican?",

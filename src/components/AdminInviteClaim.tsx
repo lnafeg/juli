@@ -29,6 +29,7 @@ export function AdminInviteClaim() {
   const [valid, setValid] = useState(false);
   const [label, setLabel] = useState("");
   const [googleEnabled, setGoogleEnabled] = useState(false);
+  const [canClaimPassword, setCanClaimPassword] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [displayName, setDisplayName] = useState("");
@@ -76,10 +77,12 @@ export function AdminInviteClaim() {
           valid?: boolean;
           label?: string;
           googleEnabled?: boolean;
+          canClaimPassword?: boolean;
         }) => {
           setValid(Boolean(json.valid));
           setLabel(json.label || "");
           setGoogleEnabled(Boolean(json.googleEnabled && GOOGLE_CLIENT_ID));
+          setCanClaimPassword(Boolean(json.canClaimPassword));
           if (!json.valid) {
             setError("Esta invitación no es válida, caducó o ya fue utilizada.");
           }
@@ -238,49 +241,57 @@ export function AdminInviteClaim() {
             </div>
           )}
 
-          <form onSubmit={handlePasswordSubmit} className="space-y-4">
-            <p className="text-xs text-mist">
-              {googleEnabled
-                ? "O creá tu acceso con correo y contraseña:"
-                : "Creá tu acceso con correo y contraseña:"}
+          {canClaimPassword ? (
+            <form onSubmit={handlePasswordSubmit} className="space-y-4">
+              <p className="text-xs text-mist">
+                {googleEnabled
+                  ? "O creá tu acceso con correo y contraseña:"
+                  : "Creá tu acceso con correo y contraseña:"}
+              </p>
+              <label className="block text-xs text-mist">
+                Nombre (opcional)
+                <input
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <label className="block text-xs text-mist">
+                Correo electrónico *
+                <input
+                  required
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <label className="block text-xs text-mist">
+                Contraseña (mínimo 10 caracteres) *
+                <input
+                  required
+                  minLength={10}
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={busy}
+                className="w-full min-h-[46px] bg-crimson px-5 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
+              >
+                Activar con correo y contraseña
+              </button>
+            </form>
+          ) : !googleEnabled ? (
+            <p className="text-xs leading-relaxed text-mist">
+              No hay ningún método de verificación activo todavía en este entorno para completar
+              el alta por invitación. Avisá al propietario para habilitar Google o el correo de
+              verificación.
             </p>
-            <label className="block text-xs text-mist">
-              Nombre (opcional)
-              <input
-                value={displayName}
-                onChange={(e) => setDisplayName(e.target.value)}
-                className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="block text-xs text-mist">
-              Correo electrónico *
-              <input
-                required
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="block text-xs text-mist">
-              Contraseña (mínimo 10 caracteres) *
-              <input
-                required
-                minLength={10}
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={busy}
-              className="w-full min-h-[46px] bg-crimson px-5 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
-            >
-              Activar con correo y contraseña
-            </button>
-          </form>
+          ) : null}
         </div>
       )}
     </main>

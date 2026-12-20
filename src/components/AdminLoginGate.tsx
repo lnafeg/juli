@@ -27,7 +27,7 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
         method: "POST",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode: "password", email, password }),
+        body: JSON.stringify({ mode: "password", email, password, turnstileToken }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
       if (!res.ok || !json.ok) {
@@ -135,6 +135,7 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
               className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
             />
           </label>
+          <TurnstileWidget key="admin-login-ts" onToken={setTurnstileToken} />
           <button
             type="submit"
             disabled={busy}

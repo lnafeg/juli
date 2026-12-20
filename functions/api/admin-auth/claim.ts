@@ -36,8 +36,19 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
 
   const mode = body.mode === "google" ? "google" : "password";
   const rawToken = body.token || "";
+  const isBootstrap = isValidOwnerBootstrapSecret(rawToken, context.env);
 
-  const res = isValidOwnerBootstrapSecret(rawToken, context.env)
+  if (!isBootstrap && mode === "password" && !context.env.RESEND_API_KEY) {
+    return jsonResponse(
+      {
+        error:
+          "El alta por correo requiere verificación de correo activa. Usá Google o pedí al propietario activar el remitente de correo.",
+      },
+      503
+    );
+  }
+
+  const res = isBootstrap
     ? await claimOwnerBootstrap(context.env.DB, context.env, {
         secret: rawToken,
         mode,

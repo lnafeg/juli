@@ -2,7 +2,11 @@ import fs from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it } from "vitest";
 import { onRequestPost as validateCodePost } from "../../functions/api/admin-auth/validate-code";
+import { onRequestPost as adminLoginPost } from "../../functions/api/admin-auth/login";
+import { onRequestPost as accountLoginPost } from "../../functions/api/account/login";
+import { onRequestPost as accountMagicLinkPost } from "../../functions/api/account/magic-link";
 import type { PagesFunctionContext } from "../../functions/_types";
+import { FAQ_ITEMS } from "../data/site";
 import {
   ADMIN_SESSION_COOKIE_NAME,
   claimAdminInvitation,
@@ -448,5 +452,60 @@ describe("Invitación de administradora de un solo uso y sesiones revocables", (
       "utf8"
     );
     expect(inviteClaimSrc).toContain('href="/"');
+  });
+
+  it("exige Turnstile en login/magic-link de /mi-acceso/ y Entrar de /admin/ y actualiza la FAQ", async () => {
+    const makePostCtx = (url: string, body: Record<string, unknown>): PagesFunctionContext => ({
+      request: new Request(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "CF-Connecting-IP": "198.51.100.50" },
+        body: JSON.stringify(body),
+      }),
+      env: { ...env, TURNSTILE_SECRET_KEY: "test-secret" },
+      params: {},
+      waitUntil: () => {},
+    });
+
+    const r1 = await accountLoginPost(
+      makePostCtx("https://dev.goddess-juli.pages.dev/api/account/login", { email: "a@b.test" })
+    );
+    expect(r1.status).toBe(403);
+
+    const r2 = await accountMagicLinkPost(
+      makePostCtx("https://dev.goddess-juli.pages.dev/api/account/magic-link", {
+        bookingId: "bk_1",
+        statusToken: "tok",
+        email: "a@b.test",
+      })
+    );
+    expect(r2.status).toBe(403);
+
+    const r3 = await adminLoginPost(
+      makePostCtx("https://dev.goddess-juli.pages.dev/api/admin-auth/login", {
+        mode: "password",
+        email: "admin@b.test",
+        password: "SomePassword1234!",
+      })
+    );
+    expect(r3.status).toBe(403);
+
+    // UI renders TurnstileWidget in all 3 tabs of /mi-acceso/ and both tabs of /admin/
+    const authFormsSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AccountAuthForms.tsx"),
+      "utf8"
+    );
+    expect((authFormsSrc.match(/<TurnstileWidget/g) || []).length).toBe(3);
+
+    const loginGateSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminLoginGate.tsx"),
+      "utf8"
+    );
+    expect((loginGateSrc.match(/<TurnstileWidget/g) || []).length).toBe(2);
+
+    // FAQ reflects optional pre-booking account without privileges until payment
+    const accountFaq = FAQ_ITEMS.find((f) => f.question.toLowerCase().includes("crear cuenta"));
+    expect(accountFaq?.answer.toLowerCase()).toContain("opcional");
+    expect(accountFaq?.answer.toLowerCase()).toContain("invitado");
+    expect(accountFaq?.answer.toLowerCase()).toContain("no otorga acceso");
   });
 });

@@ -1,6 +1,11 @@
 import { requestReturningLoginMagicLink } from "../../../src/server/account";
 import { processOutbox } from "../../../src/server/outbox";
-import { checkRateLimit, getClientIp, jsonResponse } from "../../../src/server/security";
+import {
+  checkRateLimit,
+  getClientIp,
+  jsonResponse,
+  verifyTurnstileToken,
+} from "../../../src/server/security";
 import type { PagesFunctionContext } from "../../_types";
 
 export async function onRequestPost(context: PagesFunctionContext): Promise<Response> {
@@ -10,11 +15,19 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     return jsonResponse({ error: "Demasiados intentos de acceso. Esperá unos minutos." }, 429);
   }
 
-  let body: { email?: string };
+  let body: { email?: string; turnstileToken?: string };
   try {
     body = (await context.request.json()) as typeof body;
   } catch {
     return jsonResponse({ error: "Cuerpo JSON inválido." }, 400);
+  }
+
+  const ts = await verifyTurnstileToken(body.turnstileToken, ip, context.env);
+  if (!ts.ok) {
+    return jsonResponse(
+      { error: "Completá la verificación de seguridad para iniciar sesión.", code: ts.reason },
+      403
+    );
   }
 
   const result = await requestReturningLoginMagicLink(context.env.DB, context.env, {
