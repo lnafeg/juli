@@ -4,7 +4,7 @@ import type { AppEnv, DbLike } from "./types";
 export type OutboxChannel = "telegram_admin" | "email_magic_link";
 
 export interface TelegramAdminPayload {
-  kind: "booking_confirmed" | "manual_review";
+  kind: "booking_confirmed" | "manual_review" | "admin_invitation_claimed";
   bookingId: string;
   sessionTitle: string;
   slotDateAr: string;
@@ -76,6 +76,16 @@ export async function enqueueNotification(
  * (never includes email, IP, limits notes, or sensitive user fields).
  */
 export function formatMinimalTelegramMessage(payload: TelegramAdminPayload): string {
+  if (payload.kind === "admin_invitation_claimed") {
+    return [
+      "Invitación de administradora reclamada",
+      `ID: ${payload.bookingId}`,
+      `Cuenta: ${payload.sessionTitle}`,
+      `Método: ${payload.amountLabel}`,
+      `Fecha: ${payload.slotDateAr} ${payload.slotTimeAr}`,
+    ].join("\n");
+  }
+
   if (payload.kind === "booking_confirmed") {
     return [
       "Reserva confirmada",

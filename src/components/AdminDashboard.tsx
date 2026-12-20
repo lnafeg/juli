@@ -16,6 +16,7 @@ import {
   type AdminManualPaymentRow,
 } from "./AdminManualClients";
 import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedule";
+import { AdminAccessPanel } from "./AdminAccessPanel";
 
 interface AdminBooking {
   id: string;
@@ -54,7 +55,9 @@ interface AdminOverview {
 }
 
 export function AdminDashboard() {
-  const [tab, setTab] = useState<"schedule" | "bookings" | "clients" | "sessions">("schedule");
+  const [tab, setTab] = useState<"schedule" | "bookings" | "clients" | "sessions" | "access">(
+    "schedule"
+  );
   const [data, setData] = useState<AdminOverview | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -162,6 +165,7 @@ export function AdminDashboard() {
                 ["bookings", "Reservas y revisión manual"],
                 ["clients", "Clientes manuales"],
                 ["sessions", "Tipos de sesión y Throne"],
+                ["access", "Accesos e invitaciones"],
               ] as const
             ).map(([key, label]) => (
               <button
@@ -289,6 +293,8 @@ export function AdminDashboard() {
               onRefresh={loadOverview}
             />
           )}
+
+          {tab === "access" && <AdminAccessPanel onFeedback={setFeedback} />}
         </>
       ) : null}
     </main>

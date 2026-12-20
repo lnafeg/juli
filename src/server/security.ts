@@ -1,4 +1,5 @@
 import { base64UrlToBytes, sha256Hex, timingSafeEqual } from "./crypto";
+import { ADMIN_SESSION_COOKIE_NAME, resolveAdminSession } from "./admin-auth";
 import type { AppEnv, DbLike } from "./types";
 
 export const SECURITY_HEADERS: Record<string, string> = {
@@ -147,6 +148,9 @@ interface JwkKey {
 export interface AdminAuthResult {
   authorized: boolean;
   email?: string;
+  adminId?: string;
+  role?: "owner" | "admin";
+  authSource?: "dev_bypass" | "app_session" | "cloudflare_access";
   reason?: string;
 }
 
@@ -187,7 +191,31 @@ export async function verifyCloudflareAccessAdmin(
       getCookieValue(request, "DEV_ADMIN_EMAIL") ||
       (isLocalHost ? env.DEV_LOCAL_ADMIN_EMAIL || null : null);
     if (isLocalHost && devEmail && devEmail.includes("@")) {
-      return { authorized: true, email: devEmail.trim().toLowerCase() };
+      return {
+        authorized: true,
+        email: devEmail.trim().toLowerCase(),
+        role: "owner",
+        authSource: "dev_bypass",
+      };
+    }
+  }
+
+  // App-level revocable admin session (primary auth for invited admins)
+  const adminCookie = getCookieValue(request, ADMIN_SESSION_COOKIE_NAME);
+  if (adminCookie && env.DB) {
+    const session = await resolveAdminSession(
+      env.DB,
+      adminCookie,
+      new Date(nowSeconds * 1000).toISOString()
+    );
+    if (session) {
+      return {
+        authorized: true,
+        email: session.email,
+        adminId: session.adminId,
+        role: session.role,
+        authSource: "app_session",
+      };
     }
   }
 
@@ -286,7 +314,14 @@ export async function verifyCloudflareAccessAdmin(
       }
     }
 
-    return { authorized: true, email };
+    const ownerEmail = (env.OWNER_ADMIN_EMAIL || "").trim().toLowerCase();
+    const isOwner = !ownerEmail || email === ownerEmail;
+    return {
+      authorized: true,
+      email,
+      role: isOwner ? "owner" : "admin",
+      authSource: "cloudflare_access",
+    };
   } catch {
     return { authorized: false, reason: "jwt_verification_failed" };
   }

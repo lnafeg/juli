@@ -34,6 +34,10 @@ export interface AppEnv {
   CF_ACCESS_TEAM_DOMAIN?: string;
   CF_ACCESS_AUD?: string;
   ADMIN_ALLOWED_EMAILS?: string;
+  OWNER_ADMIN_EMAIL?: string;
+  OWNER_NOTIFY_EMAIL?: string;
+  GOOGLE_OAUTH_CLIENT_ID?: string;
+  GOOGLE_OAUTH_CLIENT_SECRET?: string;
   ALLOW_DEV_ADMIN_BYPASS?: string;
   DEV_LOCAL_ADMIN_EMAIL?: string;
   TELEGRAM_BOT_TOKEN?: string;

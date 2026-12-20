@@ -130,4 +130,36 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
       );
     }
   });
+
+  it("verifica el artículo oficial In1tial en código y out/, oculta detalles técnicos de Turnstile y actualiza /mi-acceso/", () => {
+    const OFFICIAL_INITIAL_URL =
+      "https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6";
+    expect(LINKS.throneInitial).toBe(OFFICIAL_INITIAL_URL);
+
+    const outIndexPath = path.resolve(process.cwd(), "out/index.html");
+    if (fs.existsSync(outIndexPath)) {
+      const html = fs.readFileSync(outIndexPath, "utf8");
+      const itemMatches = html.match(/https:\/\/throne\.com\/goddessjuli\/item\/[^\s"'<>\\]+/gi) ?? [];
+      expect(itemMatches.length).toBeGreaterThanOrEqual(3);
+      for (const href of itemMatches) {
+        expect(href).toBe(OFFICIAL_INITIAL_URL);
+      }
+    }
+
+    const turnstileCode = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/TurnstileWidget.tsx"),
+      "utf8"
+    );
+    const renderedSection = turnstileCode.slice(turnstileCode.lastIndexOf("if (!SITE_KEY)"));
+    expect(renderedSection).not.toContain("NEXT_PUBLIC_TURNSTILE_SITE_KEY");
+    expect(renderedSection).not.toMatch(/turnstile/i);
+    expect(renderedSection).not.toMatch(/pendiente de configurar/i);
+
+    const miAccesoPage = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/mi-acceso/page.tsx"),
+      "utf8"
+    );
+    expect(miAccesoPage).toContain("Mi cuenta y acceso");
+    expect(miAccesoPage.toLowerCase()).not.toContain("post-pago");
+  });
 });

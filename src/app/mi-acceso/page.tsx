@@ -3,7 +3,7 @@ import { AccountPortal } from "@/components/AccountPortal";
 import { SITE_CONFIG } from "@/data/site";
 
 export const metadata = {
-  title: `Mi acceso post-pago | ${SITE_CONFIG.brandName}`,
+  title: `Mi cuenta y acceso | ${SITE_CONFIG.brandName}`,
   robots: { index: false, follow: false },
 };
 

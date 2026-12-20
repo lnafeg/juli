@@ -31,7 +31,11 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
   const widgetIdRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (!SITE_KEY || !containerRef.current) return;
+    if (!SITE_KEY) {
+      onToken(null);
+      return;
+    }
+    if (!containerRef.current) return;
 
     let cancelled = false;
     const renderWidget = () => {
@@ -76,9 +80,11 @@ export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
 
   if (!SITE_KEY) {
     return (
-      <p className="border hairline-subtle bg-void/70 px-3 py-2 text-xs text-mist">
-        Verificación anti-bot (Turnstile) pendiente de configurar en{" "}
-        <code>NEXT_PUBLIC_TURNSTILE_SITE_KEY</code>.
+      <p
+        role="alert"
+        className="border hairline-subtle bg-void/70 px-3 py-2 text-xs text-mist"
+      >
+        La verificación de seguridad no está disponible en este momento. Intentá más tarde.
       </p>
     );
   }
