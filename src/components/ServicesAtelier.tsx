@@ -37,7 +37,7 @@ export function ServicesAtelier() {
   return (
     <section
       id="servicios"
-      className="relative border-t hairline-subtle bg-void py-16 sm:py-24"
+      className="relative scroll-mt-20 border-t hairline-subtle bg-void py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div className="flex flex-col justify-between gap-4 border-b hairline-subtle pb-8 lg:flex-row lg:items-end">

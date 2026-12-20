@@ -109,23 +109,25 @@ export function AdminDashboard() {
           {data?.adminEmail && <p className="text-xs text-mist">Sesión: {data.adminEmail}</p>}
         </div>
 
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleRetryOutbox}
-            className="inline-flex min-h-[42px] items-center border hairline-subtle px-4 text-xs text-mist hover:border-gold hover:text-ivory"
-          >
-            Reintentar notificaciones
-          </button>
-          <button
-            type="button"
-            onClick={loadOverview}
-            className="inline-flex min-h-[42px] items-center gap-2 border hairline-gold px-4 text-xs text-gold hover:bg-elevated"
-          >
-            <RefreshCw className="h-3.5 w-3.5" />
-            <span>Actualizar</span>
-          </button>
-        </div>
+        {data && (
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleRetryOutbox}
+              className="inline-flex min-h-[42px] items-center border hairline-subtle px-4 text-xs text-mist hover:border-gold hover:text-ivory"
+            >
+              Reintentar notificaciones
+            </button>
+            <button
+              type="button"
+              onClick={loadOverview}
+              className="inline-flex min-h-[42px] items-center gap-2 border hairline-gold px-4 text-xs text-gold hover:bg-elevated"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Actualizar</span>
+            </button>
+          </div>
+        )}
       </div>
 
       {feedback && (
@@ -134,7 +136,7 @@ export function AdminDashboard() {
         </div>
       )}
 
-      {loading ? (
+      {loading && !data ? (
         <p className="mt-8 text-sm text-mist">Cargando panel...</p>
       ) : authError ? (
         <div className="mt-8 flex items-start gap-3 border hairline-gold bg-surface p-6 text-sm text-mist">

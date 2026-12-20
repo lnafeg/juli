@@ -180,10 +180,13 @@ export async function verifyCloudflareAccessAdmin(
   nowSeconds = Math.floor(Date.now() / 1000)
 ): Promise<AdminAuthResult> {
   if (env.ALLOW_DEV_ADMIN_BYPASS === "true") {
+    const reqHost = new URL(request.url).hostname;
+    const isLocalHost = reqHost === "127.0.0.1" || reqHost === "localhost";
     const devEmail =
       request.headers.get("X-Dev-Admin-Email") ||
-      getCookieValue(request, "DEV_ADMIN_EMAIL");
-    if (devEmail && devEmail.includes("@")) {
+      getCookieValue(request, "DEV_ADMIN_EMAIL") ||
+      (isLocalHost ? env.DEV_LOCAL_ADMIN_EMAIL || null : null);
+    if (isLocalHost && devEmail && devEmail.includes("@")) {
       return { authorized: true, email: devEmail.trim().toLowerCase() };
     }
   }

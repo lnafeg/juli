@@ -29,7 +29,7 @@ export function PresenceGallery() {
   return (
     <section
       id="galeria"
-      className="relative border-t hairline-subtle bg-surface/40 py-16 sm:py-24"
+      className="relative scroll-mt-20 border-t hairline-subtle bg-surface/40 py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">

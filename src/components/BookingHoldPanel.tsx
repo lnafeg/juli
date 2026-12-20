@@ -15,6 +15,7 @@ export interface ActiveHoldDTO {
   slotStartUtc: string;
   slotDateAr: string;
   slotTimeAr: string;
+  hostLocationLabel?: string;
   throneItemName: string;
   throneItemUrl: string;
   expectedAmountMinor: number;
@@ -30,9 +31,10 @@ interface BookingHoldPanelProps {
 
 function formatAmount(minor: number, currency: string): string {
   const major = minor / 100;
+  const formatted = major.toFixed(major % 1 === 0 ? 0 : 2).replace(".", ",");
   return currency.toUpperCase() === "EUR"
-    ? `${major.toFixed(major % 1 === 0 ? 0 : 2)} €`
-    : `${major.toFixed(major % 1 === 0 ? 0 : 2)} ${currency.toUpperCase()}`;
+    ? `${formatted} €`
+    : `${formatted} ${currency.toUpperCase()}`;
 }
 
 export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPanelProps) {
@@ -65,7 +67,8 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
             </span>
           </p>
           <h3 className="mt-1 font-display text-2xl text-ivory sm:text-3xl">
-            {hold.sessionTitle} — {hold.slotDateAr} ({hold.slotTimeAr} ART)
+            {hold.sessionTitle} — {hold.slotDateAr} ({hold.slotTimeAr}{" "}
+            {hold.hostLocationLabel || "hora de Juli"})
           </h3>
         </div>
 

@@ -14,7 +14,7 @@ export function DirectLinksSection() {
   return (
     <section
       id="canales"
-      className="relative border-t hairline-subtle bg-void py-16 sm:py-24"
+      className="relative scroll-mt-20 border-t hairline-subtle bg-void py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div className="max-w-2xl">

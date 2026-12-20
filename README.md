@@ -34,7 +34,7 @@ npm install
 npm run typecheck
 npm test
 npm run build
-npx wrangler pages dev out --d1 DB=goddess-juli-db
+npx wrangler pages dev out
 ```
 
 ## Seguridad y operación

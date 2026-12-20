@@ -67,9 +67,10 @@ function formatLocalTime(utcIso: string, tz: string): string {
 
 function formatAmount(minor: number, currency: string): string {
   const major = minor / 100;
+  const formatted = major.toFixed(major % 1 === 0 ? 0 : 2).replace(".", ",");
   return currency.toUpperCase() === "EUR"
-    ? `${major.toFixed(major % 1 === 0 ? 0 : 2)} €`
-    : `${major.toFixed(major % 1 === 0 ? 0 : 2)} ${currency.toUpperCase()}`;
+    ? `${formatted} €`
+    : `${formatted} ${currency.toUpperCase()}`;
 }
 
 export function BookingCalendar() {
@@ -205,7 +206,7 @@ export function BookingCalendar() {
   return (
     <section
       id="reservas"
-      className="relative border-t hairline-gold bg-surface/65 py-16 sm:py-24"
+      className="relative scroll-mt-20 border-t hairline-gold bg-surface/65 py-16 sm:py-24"
     >
       <div className="mx-auto max-w-7xl px-5 sm:px-8 lg:px-12">
         <div className="flex flex-col justify-between gap-4 border-b hairline-subtle pb-8 lg:flex-row lg:items-end">
@@ -356,6 +357,15 @@ export function BookingCalendar() {
                               ? "Completo"
                               : "Cerrado";
 
+                      const dotClass =
+                        slot.status === "libre"
+                          ? "bg-emerald-400"
+                          : slot.status === "quedan_x"
+                            ? "bg-amber-400"
+                            : slot.status === "completo"
+                              ? "bg-crimson-bright"
+                              : "bg-white/25";
+
                       return (
                         <button
                           key={slot.startUtc}
@@ -365,7 +375,7 @@ export function BookingCalendar() {
                             setSelectedSlot(slot);
                             setSubmitError(null);
                           }}
-                          className={`flex min-h-[56px] flex-col items-start justify-center border px-3 py-2 text-left transition-colors ${
+                          className={`flex min-h-[58px] flex-col items-start justify-center border px-3 py-2 text-left transition-colors ${
                             isChosen
                               ? "border-crimson-bright bg-crimson/20 text-ivory"
                               : canSelect
@@ -373,9 +383,12 @@ export function BookingCalendar() {
                                 : "border-white/5 bg-void/40 text-mist/60 opacity-60 cursor-not-allowed"
                           }`}
                         >
-                          <span className="text-sm font-semibold tabular-nums">{localTime}</span>
+                          <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold tabular-nums">
+                            <span>{localTime}</span>
+                            <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
+                          </span>
                           <span className="text-[11px] text-mist tabular-nums">
-                            ART {slot.startTimeAr} · {badge}
+                            Juli {slot.startTimeAr} · {badge}
                           </span>
                         </button>
                       );
@@ -399,8 +412,8 @@ export function BookingCalendar() {
                 </h3>
                 <p className="mt-2 text-sm text-mist">
                   Tu hora: <strong className="text-ivory">{formatLocalTime(selectedSlot.startUtc, visitorTz)}</strong>{" "}
-                  ({visitorTz}) · Hora Argentina:{" "}
-                  <strong className="text-ivory">{selectedSlot.startTimeAr} ART</strong> · Duración:{" "}
+                  ({visitorTz}) · Hora de Juli ({data?.hostLocationLabel || "Argentina"}):{" "}
+                  <strong className="text-ivory">{selectedSlot.startTimeAr}</strong> · Duración:{" "}
                   <strong className="text-ivory">{activeType.durationMinutes} min</strong>
                 </p>
               </div>

@@ -35,6 +35,7 @@ export interface AppEnv {
   CF_ACCESS_AUD?: string;
   ADMIN_ALLOWED_EMAILS?: string;
   ALLOW_DEV_ADMIN_BYPASS?: string;
+  DEV_LOCAL_ADMIN_EMAIL?: string;
   TELEGRAM_BOT_TOKEN?: string;
   TELEGRAM_ADMIN_CHAT_ID?: string;
   RESEND_API_KEY?: string;

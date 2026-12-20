@@ -36,7 +36,7 @@ export function HeroStage({ ready }: HeroStageProps) {
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.4, delay: 0.12, ease: EDITORIAL_EASE },
+                transition: { duration: 0.25, delay: 0.02, ease: EDITORIAL_EASE },
               },
             }}
             className="inline-flex items-center gap-2 border-b hairline-gold pb-1.5 text-xs font-medium uppercase tracking-[0.22em] text-gold"
@@ -53,7 +53,7 @@ export function HeroStage({ ready }: HeroStageProps) {
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.5, delay: 0.18, ease: EDITORIAL_EASE },
+                transition: { duration: 0.28, delay: 0.05, ease: EDITORIAL_EASE },
               },
             }}
             className="mt-5 font-display text-5xl font-medium leading-[0.96] tracking-tight text-ivory sm:text-7xl lg:text-[5.25rem]"
@@ -69,7 +69,7 @@ export function HeroStage({ ready }: HeroStageProps) {
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.45, delay: 0.26, ease: EDITORIAL_EASE },
+                transition: { duration: 0.28, delay: 0.08, ease: EDITORIAL_EASE },
               },
             }}
             className="mt-5 max-w-lg text-lg font-medium leading-snug text-ivory sm:text-xl"
@@ -85,7 +85,7 @@ export function HeroStage({ ready }: HeroStageProps) {
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.42, delay: 0.32, ease: EDITORIAL_EASE },
+                transition: { duration: 0.28, delay: 0.1, ease: EDITORIAL_EASE },
               },
             }}
             className="mt-3 max-w-xl text-sm leading-relaxed text-mist sm:text-base"
@@ -102,7 +102,7 @@ export function HeroStage({ ready }: HeroStageProps) {
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.42, delay: 0.38, ease: EDITORIAL_EASE },
+                transition: { duration: 0.28, delay: 0.12, ease: EDITORIAL_EASE },
               },
             }}
             className="mt-6 w-full max-w-xl border hairline-gold bg-surface/90 p-4"
@@ -157,7 +157,7 @@ export function HeroStage({ ready }: HeroStageProps) {
               visible: {
                 opacity: 1,
                 y: 0,
-                transition: { duration: 0.44, delay: 0.44, ease: EDITORIAL_EASE },
+                transition: { duration: 0.28, delay: 0.14, ease: EDITORIAL_EASE },
               },
             }}
             className="mt-7 flex w-full flex-col gap-3 sm:w-auto sm:flex-row sm:items-center"

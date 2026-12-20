@@ -59,7 +59,9 @@ export function AdminVisualSchedule({
   onFeedback,
   onRefresh,
 }: AdminVisualScheduleProps) {
-  const [selectedTypeId, setSelectedTypeId] = useState(sessionTypes[0]?.id ?? "");
+  const [selectedTypeId, setSelectedTypeId] = useState(
+    () => sessionTypes.find((s) => s.is_active === 1)?.id ?? sessionTypes[0]?.id ?? ""
+  );
   const [hostTz, setHostTz] = useState(hostSettings.hostTimezone);
   const [hostLabel, setHostLabel] = useState(hostSettings.hostLocationLabel);
   const [travelNotice, setTravelNotice] = useState(hostSettings.travelNotice);
@@ -86,8 +88,8 @@ export function AdminVisualSchedule({
   }, [hostSettings]);
 
   useEffect(() => {
-    if (!selectedTypeId && sessionTypes[0]) {
-      setSelectedTypeId(sessionTypes[0].id);
+    if (!selectedTypeId && sessionTypes.length > 0) {
+      setSelectedTypeId(sessionTypes.find((s) => s.is_active === 1)?.id ?? sessionTypes[0].id);
     }
   }, [selectedTypeId, sessionTypes]);
 
@@ -310,7 +312,7 @@ export function AdminVisualSchedule({
           )}
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7">
+        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {WEEK_DAYS_ORDERED.map((day) => {
             const dayTpls = templates.filter(
               (t) => t.session_type_id === activeSession?.id && t.day_of_week === day.dow
@@ -508,28 +510,36 @@ export function AdminVisualSchedule({
           </label>
 
           {!exIsClosed && (
-            <div className="grid grid-cols-3 gap-3">
-              <input
-                type="time"
-                value={exStart}
-                onChange={(e) => setExStart(e.target.value)}
-                className="min-h-[40px] border hairline-subtle bg-void px-2 text-sm text-ivory"
-              />
-              <input
-                type="time"
-                value={exEnd}
-                onChange={(e) => setExEnd(e.target.value)}
-                className="min-h-[40px] border hairline-subtle bg-void px-2 text-sm text-ivory"
-              />
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={exCap}
-                onChange={(e) => setExCap(Number(e.target.value))}
-                placeholder="Cupos"
-                className="min-h-[40px] border hairline-subtle bg-void px-2 text-sm text-ivory"
-              />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <label className="text-xs text-mist">
+                Hora inicio
+                <input
+                  type="time"
+                  value={exStart}
+                  onChange={(e) => setExStart(e.target.value)}
+                  className="mt-1 w-full min-h-[40px] border hairline-subtle bg-void px-2 text-sm text-ivory"
+                />
+              </label>
+              <label className="text-xs text-mist">
+                Hora fin
+                <input
+                  type="time"
+                  value={exEnd}
+                  onChange={(e) => setExEnd(e.target.value)}
+                  className="mt-1 w-full min-h-[40px] border hairline-subtle bg-void px-2 text-sm text-ivory"
+                />
+              </label>
+              <label className="text-xs text-mist">
+                Personas (cupo)
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  value={exCap}
+                  onChange={(e) => setExCap(Number(e.target.value))}
+                  className="mt-1 w-full min-h-[40px] border hairline-subtle bg-void px-2 text-sm text-ivory"
+                />
+              </label>
             </div>
           )}
 
@@ -551,7 +561,9 @@ export function AdminVisualSchedule({
                     {ex.is_closed
                       ? "Día libre (Cerrado)"
                       : `${ex.start_time_ar}–${ex.end_time_ar} (cap. ${ex.capacity_override ?? 1})`}
-                    {ex.reason ? ` · ${ex.reason}` : ""}
+                    {ex.reason && !(ex.is_closed && ex.reason.toLowerCase() === "día libre")
+                      ? ` · ${ex.reason}`
+                      : ""}
                   </span>
                   <button
                     type="button"
