@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-void: #09080a;
+  --bg-surface: #121015;
+  --bg-elevated: #1b1720;
+  --ink-primary: #f5efea;
+  --ink-secondary: #b9afbc;
+  --accent-crimson: #c91858;
+  --accent-crimson-bright: #ff2d78;
+  --accent-crimson-deep: #7a0f37;
+  --accent-gold: #d4af72;
+  --accent-gold-muted: rgba(212, 175, 114, 0.3);
+  --border-hairline: rgba(245, 239, 234, 0.11);
+  --border-strong: rgba(245, 239, 234, 0.22);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: rgba(201, 24, 88, 0.42);
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 3px;
+}
+
+/* Textura atmosférica sutil de terciopelo editorial (sin saturación neón) */
+.velvet-backdrop {
+  background-image:
+    radial-gradient(
+      65% 50% at 78% 14%,
+      rgba(201, 24, 88, 0.14) 0%,
+      rgba(9, 8, 10, 0) 68%
+    ),
+    radial-gradient(
+      45% 40% at 15% 65%,
+      rgba(212, 175, 114, 0.08) 0%,
+      rgba(9, 8, 10, 0) 70%
+    );
+}
+
+/* Soporte controlado para toggle manual de movimiento reducido */
+body.reduced-motion,
+body.reduced-motion html {
+  scroll-behavior: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.hairline-gold {
+  border-color: var(--accent-gold-muted);
+}
+
+.hairline-subtle {
+  border-color: var(--border-hairline);
+}

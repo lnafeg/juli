@@ -1,0 +1,30 @@
+# Dependencies & builds
+node_modules/
+.next/
+out/
+.vercel/
+.wrangler/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service_account*.json
+
+# Raw local media dumps & spreadsheets (only curated assets live in public/images/)
+x_media_downloader/
+*.xlsx
+*.zip
+
+# Logs & OS artifacts
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+next-env.d.ts
+temp_*
+fix_*
