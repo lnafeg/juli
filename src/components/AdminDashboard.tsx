@@ -31,6 +31,7 @@ interface AdminBooking {
   matchedAmountMinor: number | null;
   matchedCurrency: string | null;
   manualReviewReason: string | null;
+  paymentSource?: "throne_webhook" | "manual_admin";
 }
 
 interface AdminOverview {
@@ -205,6 +206,11 @@ export function AdminDashboard() {
                         <span className="ml-2 border hairline-gold px-2 py-0.5 text-xs uppercase text-gold">
                           {b.status}
                         </span>
+                        {b.paymentSource && (
+                          <span className="ml-2 border hairline-subtle px-2 py-0.5 text-[11px] text-mist">
+                            {b.paymentSource === "manual_admin" ? "Pago manual (Juli)" : "Webhook Throne"}
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs text-mist">
                         ID: {b.id} · Esperado: {(b.expectedAmountMinor / 100).toFixed(2)}{" "}

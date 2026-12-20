@@ -113,6 +113,7 @@ export interface BookingRecord {
   matched_amount_minor: number | null;
   matched_currency: string | null;
   manual_review_reason: string | null;
+  payment_source?: "throne_webhook" | "manual_admin";
   user_id: string | null;
   confirmed_at: string | null;
   created_at: string;

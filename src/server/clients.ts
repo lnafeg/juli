@@ -9,40 +9,14 @@ import {
   sanitizeShortText,
   sanitizeTelegram,
 } from "./account";
-import { readHostSettings } from "./bookings";
+import { readHostSettings } from "./host-settings";
+import { recordAdminAudit, redeemManualCreditToBooking } from "./manual-credits";
 import { localDateTimeToUtc, parseTimeToMinutes } from "./timezone";
 import type { AppEnv, DbLike, SessionTypeRecord } from "./types";
 
-const CLAIM_TOKEN_TTL_HOURS = 72;
+export { recordAdminAudit, redeemManualCreditToBooking };
 
-export async function recordAdminAudit(
-  db: DbLike,
-  params: {
-    adminEmail: string;
-    action: string;
-    targetType: string;
-    targetId: string;
-    details?: Record<string, unknown>;
-    nowIso?: string;
-  }
-): Promise<void> {
-  const nowIso = params.nowIso ?? new Date().toISOString();
-  await db
-    .prepare(
-      `INSERT INTO admin_audit_log (id, admin_email, action, target_type, target_id, details_json, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      randomId("aud"),
-      params.adminEmail,
-      params.action,
-      params.targetType,
-      params.targetId,
-      JSON.stringify(params.details ?? {}),
-      nowIso
-    )
-    .run();
-}
+const CLAIM_TOKEN_TTL_HOURS = 72;
 
 export interface CreateManualClientInput {
   alias: string;
@@ -160,9 +134,9 @@ export async function createManualClientWithPayment(
            id, session_type_id, slot_start_utc, slot_end_utc, slot_date_ar,
            status, code_hash, code_hint, status_token_hash, hold_expires_at,
            expected_item_name, expected_throne_url, expected_amount_minor, expected_currency,
-           visitor_timezone, matched_amount_minor, matched_currency, user_id,
+           visitor_timezone, matched_amount_minor, matched_currency, payment_source, user_id,
            confirmed_at, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, 'confirmed', NULL, 'MN', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+         ) VALUES (?, ?, ?, ?, ?, 'confirmed', NULL, 'MN', ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual_admin', ?, ?, ?, ?)`
       )
       .bind(
         bookingId,
@@ -338,7 +312,7 @@ export async function listManualClientsAndAudit(db: DbLike) {
       .all(),
     db
       .prepare(
-        `SELECT id, user_id, booking_id, paid_at, amount_minor, currency, is_credit, note, created_by_admin, created_at
+        `SELECT id, user_id, booking_id, paid_at, amount_minor, currency, is_credit, redeemed_at, note, created_by_admin, created_at
          FROM manual_payments
          ORDER BY created_at DESC
          LIMIT 50`

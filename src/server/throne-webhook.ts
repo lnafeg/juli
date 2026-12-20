@@ -310,6 +310,7 @@ export async function processThroneWebhook(
     .prepare(
       `UPDATE bookings
        SET status = 'confirmed',
+           payment_source = 'throne_webhook',
            throne_event_id = ?,
            throne_gifter_username = ?,
            matched_amount_minor = ?,

@@ -8,11 +8,13 @@ import {
   requestPreBookingMagicLink,
   requestReturningLoginMagicLink,
 } from "../server/account";
-import { getWeeklyAvailability, MAX_BOOKING_WEEKS_AHEAD } from "../server/bookings";
+import { createBookingHold, getWeeklyAvailability, MAX_BOOKING_WEEKS_AHEAD } from "../server/bookings";
 import {
   consumeClientClaimToken,
   createManualClientWithPayment,
+  generateClientClaimLink,
   listManualClientsAndAudit,
+  redeemManualCreditToBooking,
 } from "../server/clients";
 import { bytesToBase64Url } from "../server/crypto";
 import { FALLBACK_EUR_RATES } from "../server/currency";
@@ -22,8 +24,9 @@ import {
   startPasskeyLogin,
   startPreBookingPasskeyRegistration,
 } from "../server/passkey";
+import { processThroneWebhook } from "../server/throne-webhook";
 import type { AppEnv } from "../server/types";
-import { TestD1Database } from "./d1-test-harness";
+import { generateThroneEd25519KeyPair, TestD1Database } from "./d1-test-harness";
 
 describe("Registro opcional sin privilegios, login, clientes manuales con auditoría y guardias", () => {
   let db: TestD1Database;
@@ -206,6 +209,127 @@ describe("Registro opcional sin privilegios, login, clientes manuales con audito
           a.admin_email === "juli@example.com" && a.action === "create_manual_client"
       )
     ).toBe(true);
+
+    // Expired claim link (> 72h) MUST be rejected (401)
+    const freshClaim = await generateClientClaimLink(db, env, {
+      userId: created.userId,
+      adminEmail: "juli@example.com",
+      nowIso: "2027-01-04T12:00:00.000Z",
+    });
+    const expiredRes = await consumeClientClaimToken(
+      db,
+      freshClaim.claimToken,
+      "2027-01-08T12:01:00.000Z"
+    );
+    expect(expiredRes.ok).toBe(false);
+    if (!expiredRes.ok) expect(expiredRes.statusCode).toBe(401);
+  });
+
+  it("impide gastar un crédito manual dos veces y distingue en BD pago manual vs pago verificado por webhook", async () => {
+    const signer = await generateThroneEd25519KeyPair();
+    const webhookEnv: AppEnv = {
+      ...env,
+      THRONE_PUBLIC_KEY_HEX: signer.publicKeyHex,
+      THRONE_WEBHOOK_MAX_SKEW_SECONDS: "300",
+    };
+
+    await db
+      .prepare(
+        "UPDATE session_types SET throne_item_name = 'In1tial', expected_amount_minor = 3085, expected_currency = 'EUR', is_active = 1 WHERE id = 'st_videocall_intro'"
+      )
+      .run();
+
+    // 1. Create a manual client with a single-use credit
+    const creditClient = await createManualClientWithPayment(db, webhookEnv, {
+      alias: "ClienteCredito",
+      paidAt: "2027-01-04",
+      amountMinor: 3085,
+      currency: "EUR",
+      mode: "credit",
+      note: "Crédito pagado por fuera",
+      adminEmail: "juli@example.com",
+      nowIso: "2027-01-04T12:00:00.000Z",
+    });
+    expect(creditClient.ok).toBe(true);
+    if (!creditClient.ok) return;
+
+    // Attempt to spend the exact same credit 3 times concurrently -> strictly 1 succeeds, 2 fail (409)
+    const redeemAttempts = await Promise.all([
+      redeemManualCreditToBooking(db, {
+        paymentId: creditClient.paymentId,
+        sessionTypeId: "st_videocall_intro",
+        dateLocal: "2027-01-06",
+        startTimeLocal: "18:00",
+        adminEmail: "juli@example.com",
+        nowIso: "2027-01-04T12:05:00.000Z",
+      }),
+      redeemManualCreditToBooking(db, {
+        paymentId: creditClient.paymentId,
+        sessionTypeId: "st_videocall_intro",
+        dateLocal: "2027-01-06",
+        startTimeLocal: "19:00",
+        adminEmail: "juli@example.com",
+        nowIso: "2027-01-04T12:05:01.000Z",
+      }),
+      redeemManualCreditToBooking(db, {
+        paymentId: creditClient.paymentId,
+        sessionTypeId: "st_videocall_intro",
+        dateLocal: "2027-01-06",
+        startTimeLocal: "20:00",
+        adminEmail: "juli@example.com",
+        nowIso: "2027-01-04T12:05:02.000Z",
+      }),
+    ]);
+
+    const winners = redeemAttempts.filter((r) => r.ok);
+    const rejected = redeemAttempts.filter((r) => !r.ok && r.statusCode === 409);
+    expect(winners).toHaveLength(1);
+    expect(rejected).toHaveLength(2);
+    const manualBookingId = winners[0].ok ? winners[0].bookingId : "";
+
+    // 2. Create a second booking verified via real Throne Ed25519 webhook
+    const held = await createBookingHold(db, {
+      sessionTypeId: "st_videocall_intro",
+      slotStartUtc: "2027-01-04T21:00:00.000Z",
+      nowIso: "2027-01-04T12:00:00.000Z",
+    });
+    expect(held.ok).toBe(true);
+    if (!held.ok) return;
+
+    const ts = String(Math.floor(Date.parse("2027-01-04T12:05:00.000Z") / 1000));
+    const rawBody = JSON.stringify({
+      contract_version: "1",
+      event_id: "evt-distinction-1",
+      event_type: "gift_purchased",
+      data: {
+        message: held.booking.bookingCode,
+        item_name: "In1tial",
+        price: 3085,
+        currency: "EUR",
+      },
+    });
+    const wh = await processThroneWebhook(db, webhookEnv, {
+      rawBody,
+      signatureHex: await signer.sign(ts, rawBody, "."),
+      timestampHeader: ts,
+      nowIso: "2027-01-04T12:05:00.000Z",
+    });
+    expect(wh.body.status).toBe("confirmed");
+
+    // 3. Verify explicit data-level distinction between manual_admin vs throne_webhook
+    const manualRow = await db
+      .prepare("SELECT payment_source, throne_event_id FROM bookings WHERE id = ?")
+      .bind(manualBookingId)
+      .first<{ payment_source: string; throne_event_id: string | null }>();
+    const webhookRow = await db
+      .prepare("SELECT payment_source, throne_event_id FROM bookings WHERE id = ?")
+      .bind(held.booking.id)
+      .first<{ payment_source: string; throne_event_id: string | null }>();
+
+    expect(manualRow?.payment_source).toBe("manual_admin");
+    expect(manualRow?.throne_event_id).toBeNull();
+    expect(webhookRow?.payment_source).toBe("throne_webhook");
+    expect(webhookRow?.throne_event_id).toBe("evt-distinction-1");
   });
 
   it("limita semanas navegables, evita 'aprox.' redundante en EUR y bloquea build estricto con placeholders", async () => {

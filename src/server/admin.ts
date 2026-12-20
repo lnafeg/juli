@@ -70,6 +70,7 @@ export async function getAdminOverview(db: DbLike, nowIso = new Date().toISOStri
       matchedAmountMinor: b.matched_amount_minor,
       matchedCurrency: b.matched_currency,
       manualReviewReason: b.manual_review_reason,
+      paymentSource: b.payment_source || (b.throne_event_id ? "throne_webhook" : "manual_admin"),
       confirmedAt: b.confirmed_at,
       createdAt: b.created_at,
     })),
@@ -382,9 +383,9 @@ export async function updateBookingStatusByAdmin(
   }
 
   const existing = await db
-    .prepare("SELECT id, confirmed_at FROM bookings WHERE id = ?")
+    .prepare("SELECT id, confirmed_at, throne_event_id FROM bookings WHERE id = ?")
     .bind(bookingId)
-    .first<{ id: string; confirmed_at: string | null }>();
+    .first<{ id: string; confirmed_at: string | null; throne_event_id: string | null }>();
 
   if (!existing) {
     return { ok: false, statusCode: 404, error: "Reserva no encontrada." };
@@ -392,15 +393,28 @@ export async function updateBookingStatusByAdmin(
 
   const confirmedAt =
     nextStatus === "confirmed" ? existing.confirmed_at || nowIso : existing.confirmed_at;
+  const paymentSource =
+    nextStatus === "confirmed" && !existing.throne_event_id ? "manual_admin" : undefined;
 
-  await db
-    .prepare(
-      `UPDATE bookings
-       SET status = ?, confirmed_at = ?, updated_at = ?
-       WHERE id = ?`
-    )
-    .bind(nextStatus, confirmedAt, nowIso, bookingId)
-    .run();
+  if (paymentSource) {
+    await db
+      .prepare(
+        `UPDATE bookings
+         SET status = ?, confirmed_at = ?, payment_source = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(nextStatus, confirmedAt, paymentSource, nowIso, bookingId)
+      .run();
+  } else {
+    await db
+      .prepare(
+        `UPDATE bookings
+         SET status = ?, confirmed_at = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(nextStatus, confirmedAt, nowIso, bookingId)
+      .run();
+  }
 
   return { ok: true, status: nextStatus };
 }
