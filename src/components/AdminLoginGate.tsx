@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { KeyRound, LogIn, ShieldAlert } from "lucide-react";
 import { TurnstileWidget } from "./TurnstileWidget";
 
@@ -9,14 +9,100 @@ interface AdminLoginGateProps {
   onAuthenticated: () => Promise<void>;
 }
 
+const FALLBACK_GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_OAUTH_CLIENT_ID || "";
+
 export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGateProps) {
   const [panelMode, setPanelMode] = useState<"login" | "code">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const turnstileRef = useRef<string | null>(null);
+  const [googleClientId, setGoogleClientId] = useState<string>(FALLBACK_GOOGLE_CLIENT_ID);
+  const [googleReady, setGoogleReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    turnstileRef.current = turnstileToken;
+  }, [turnstileToken]);
+
+  useEffect(() => {
+    fetch("/api/admin-auth/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { googleEnabled?: boolean; googleClientId?: string | null } | null) => {
+        if (json?.googleEnabled && json.googleClientId) {
+          setGoogleClientId(json.googleClientId);
+        }
+      })
+      .catch(() => {
+        // Keep build-time fallback if config endpoint is unavailable
+      });
+  }, []);
+
+  const handleGoogleLogin = async (idToken: string) => {
+    const token = turnstileRef.current;
+    if (!token) {
+      setError("Completá primero la verificación de seguridad de arriba antes de entrar con Google.");
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin-auth/login", {
+        method: "POST",
+        credentials: "include",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "google", idToken, turnstileToken: token }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        setError(json.error || "No se pudo iniciar sesión con Google.");
+        return;
+      }
+      await onAuthenticated();
+    } catch {
+      setError("Error de red al iniciar sesión con Google.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    if (panelMode !== "login" || !googleClientId) return;
+
+    const mountGoogle = () => {
+      const el = document.getElementById("google-admin-login-btn");
+      if (!el || !window.google?.accounts?.id) return;
+      el.innerHTML = "";
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: (resp) => {
+          if (resp.credential) void handleGoogleLogin(resp.credential);
+        },
+      });
+      window.google.accounts.id.renderButton(el, {
+        theme: "filled_black",
+        size: "large",
+        text: "continue_with",
+        width: 320,
+      });
+      setGoogleReady(true);
+    };
+
+    const existing = document.querySelector('script[data-google-gsi="1"]');
+    if (!existing) {
+      const script = document.createElement("script");
+      script.src = "https://accounts.google.com/gsi/client";
+      script.async = true;
+      script.defer = true;
+      script.dataset.googleGsi = "1";
+      script.onload = mountGoogle;
+      document.head.appendChild(script);
+    } else if (window.google?.accounts?.id) {
+      mountGoogle();
+    }
+  }, [panelMode, googleClientId]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +159,7 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
         <p>{authError}</p>
       </div>
 
-      <div className="flex gap-2">
+      <div className="flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => {
@@ -102,7 +188,7 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
           }`}
         >
           <KeyRound className="h-3.5 w-3.5" />
-          Acceso
+          Tengo un código de invitación
         </button>
       </div>
 
@@ -113,46 +199,68 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
       )}
 
       {panelMode === "login" ? (
-        <form onSubmit={handleLogin} className="space-y-4 border hairline-gold bg-surface p-6">
+        <div className="space-y-5 border hairline-gold bg-surface p-6">
           <h2 className="font-display text-2xl text-ivory">Iniciar sesión de administradora</h2>
-          <label className="block text-xs text-mist">
-            Correo
-            <input
-              required
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-            />
-          </label>
-          <label className="block text-xs text-mist">
-            Contraseña
-            <input
-              required
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-            />
-          </label>
+
           <TurnstileWidget key="admin-login-ts" onToken={setTurnstileToken} />
-          <button
-            type="submit"
-            disabled={busy}
-            className="w-full min-h-[46px] bg-crimson px-5 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
-          >
-            Entrar al panel
-          </button>
-        </form>
+
+          {googleClientId && (
+            <div className="space-y-2.5 border-b hairline-subtle pb-5">
+              <p className="text-xs font-medium text-gold">Opción recomendada (un toque):</p>
+              <div id="google-admin-login-btn" className="min-h-[44px]" />
+              {!googleReady && (
+                <p className="text-[11px] text-mist">Cargando botón de Google...</p>
+              )}
+              {!turnstileToken && (
+                <p className="text-[11px] text-mist">
+                  Primero completá la verificación de seguridad de arriba para entrar con Google.
+                </p>
+              )}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-4">
+            {googleClientId && (
+              <p className="text-xs text-mist">O entrá con correo y contraseña:</p>
+            )}
+            <label className="block text-xs text-mist">
+              Correo
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+              />
+            </label>
+            <label className="block text-xs text-mist">
+              Contraseña
+              <input
+                required
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1.5 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={busy}
+              className="w-full min-h-[46px] bg-crimson px-5 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
+            >
+              Entrar al panel
+            </button>
+          </form>
+        </div>
       ) : (
         <form onSubmit={handleValidateCode} className="space-y-4 border hairline-gold bg-surface p-6">
-          <h2 className="font-display text-2xl text-ivory">Activar con código de acceso</h2>
+          <h2 className="font-display text-2xl text-ivory">Activar con código de invitación</h2>
           <p className="text-xs leading-relaxed text-mist">
             Pegá el código de invitación de un solo uso que te enviaron para activar tu cuenta de
             administradora con Google o correo y contraseña.
           </p>
           <label className="block text-xs text-mist">
-            Código de acceso
+            Código de invitación
             <input
               required
               placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
@@ -161,7 +269,7 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
               className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 font-mono text-sm tracking-wider text-ivory"
             />
           </label>
-          <TurnstileWidget onToken={setTurnstileToken} />
+          <TurnstileWidget key="admin-code-ts" onToken={setTurnstileToken} />
           <button
             type="submit"
             disabled={busy}

@@ -1,13 +1,14 @@
 "use client";
 
 import React from "react";
-import { CheckCircle2, Fingerprint, LogIn, Mail } from "lucide-react";
+import { CheckCircle2, Fingerprint, Info, LogIn, Mail } from "lucide-react";
 import { TimezoneSelect } from "./TimezoneSelect";
 import { TurnstileWidget } from "./TurnstileWidget";
 
 interface AccountAuthFormsProps {
   authTab: "login" | "register" | "post_payment";
   onChangeTab: (tab: "login" | "register" | "post_payment") => void;
+  emailEnabled: boolean;
   loginEmail: string;
   onChangeLoginEmail: (val: string) => void;
   bookingId: string;
@@ -36,6 +37,7 @@ interface AccountAuthFormsProps {
 export function AccountAuthForms({
   authTab,
   onChangeTab,
+  emailEnabled,
   loginEmail,
   onChangeLoginEmail,
   bookingId,
@@ -82,50 +84,73 @@ export function AccountAuthForms({
         ))}
       </div>
 
+      {!emailEnabled && (
+        <div className="mt-5 flex items-start gap-2.5 border hairline-gold/50 bg-void/90 px-4 py-3 text-xs leading-relaxed text-mist">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
+          <p>
+            El acceso por correo electrónico todavía no está habilitado en este entorno. Podés
+            entrar o crear tu cuenta únicamente con <strong className="text-ivory">huella / Face ID</strong>{" "}
+            desde tu dispositivo.
+          </p>
+        </div>
+      )}
+
       {authTab === "login" && (
         <form onSubmit={onLoginMagic} className="mt-6 space-y-5 border hairline-gold bg-surface p-6 sm:p-8">
           <div>
             <h2 className="font-display text-2xl text-ivory">Entrar a tu cuenta</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-mist">
-              No necesitas contraseña: te enviamos un enlace temporal a tu email para entrar en un clic.
+              {emailEnabled
+                ? "No necesitás contraseña: te enviamos un enlace temporal a tu email o podés entrar con la huella / Face ID de tu dispositivo."
+                : "Entrá sin contraseña usando la huella, Face ID o PIN que activaste en este dispositivo."}
             </p>
           </div>
 
-          <label className="block text-xs text-mist">
-            Tu email
-            <input
-              required
-              type="email"
-              placeholder="tuemail@ejemplo.com"
-              value={loginEmail}
-              onChange={(e) => onChangeLoginEmail(e.target.value)}
-              className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-            />
-          </label>
+          {emailEnabled && (
+            <>
+              <label className="block text-xs text-mist">
+                Tu email
+                <input
+                  required
+                  type="email"
+                  placeholder="tuemail@ejemplo.com"
+                  value={loginEmail}
+                  onChange={(e) => onChangeLoginEmail(e.target.value)}
+                  className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
 
-          <TurnstileWidget key="login-ts" onToken={onTurnstileToken} />
+              <TurnstileWidget key="login-ts" onToken={onTurnstileToken} />
+            </>
+          )}
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
-            >
-              <LogIn className="h-4 w-4" />
-              <span>Enviar enlace a mi email</span>
-            </button>
+            {emailEnabled && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
+              >
+                <LogIn className="h-4 w-4" />
+                <span>Enviar enlace a mi email</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
               onClick={onPasskeyLogin}
-              className="inline-flex min-h-[48px] items-center gap-2 border hairline-gold bg-void px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-gold hover:bg-elevated disabled:opacity-60"
+              className={`inline-flex min-h-[48px] items-center gap-2 px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-60 ${
+                emailEnabled
+                  ? "border hairline-gold bg-void text-gold hover:bg-elevated"
+                  : "bg-crimson text-white hover:bg-[#dc1e63]"
+              }`}
             >
               <Fingerprint className="h-4 w-4" />
               <span>Entrar con huella / Face ID</span>
             </button>
           </div>
           <p className="text-[11px] leading-relaxed text-mist">
-            La opción de huella / Face ID solo funciona si la activaste antes en este dispositivo.
+            La opción de huella / Face ID funciona si ya la activaste antes en este dispositivo.
           </p>
         </form>
       )}
@@ -137,7 +162,8 @@ export function AccountAuthForms({
               Crear cuenta opcional antes de reservar
             </h2>
             <p className="mt-1.5 border-l-2 border-gold/60 pl-3 text-xs leading-relaxed text-mist">
-              Sin privilegios hasta pagar: solo guarda tu perfil. Detectamos tu zona horaria automáticamente.
+              Sin privilegios hasta pagar: solo guarda tu perfil. Detectamos tu zona horaria
+              automáticamente.
             </p>
           </div>
 
@@ -153,7 +179,9 @@ export function AccountAuthForms({
               />
             </label>
             <label className="block text-xs text-mist">
-              Tu email *
+              {emailEnabled
+                ? "Tu email (opcional si usás huella / Face ID)"
+                : "Tu email (opcional, solo para tu perfil)"}
               <input
                 type="email"
                 placeholder="tuemail@ejemplo.com"
@@ -199,29 +227,37 @@ export function AccountAuthForms({
             </div>
           </details>
 
-          <TurnstileWidget onToken={onTurnstileToken} />
+          <TurnstileWidget key="reg-ts" onToken={onTurnstileToken} />
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
-            >
-              <Mail className="h-4 w-4" />
-              <span>Crear cuenta con mi email</span>
-            </button>
+            {emailEnabled && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
+              >
+                <Mail className="h-4 w-4" />
+                <span>Crear cuenta con mi email</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
               onClick={() => onRegisterPasskey("pre")}
-              className="inline-flex min-h-[48px] items-center gap-2 border hairline-gold bg-void px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-gold hover:bg-elevated disabled:opacity-60"
+              className={`inline-flex min-h-[48px] items-center gap-2 px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-60 ${
+                emailEnabled
+                  ? "border hairline-gold bg-void text-gold hover:bg-elevated"
+                  : "bg-crimson text-white hover:bg-[#dc1e63]"
+              }`}
             >
               <Fingerprint className="h-4 w-4" />
               <span>Crear con huella / Face ID</span>
             </button>
           </div>
           <p className="text-[11px] leading-relaxed text-mist">
-            Si creás la cuenta solo con huella / Face ID sin añadir email y perdés tu dispositivo, no podremos recuperarla.
+            {emailEnabled
+              ? "Si creás tu cuenta con email, este campo es obligatorio. Si elegís huella / Face ID, el email es opcional, pero sin él no podremos recuperarla si perdés el dispositivo."
+              : "Para crear tu cuenta con huella / Face ID el email no es obligatorio. Tené en cuenta que sin recuperación por correo, si perdés tu dispositivo no podremos restaurar el acceso."}
           </p>
         </form>
       )}
@@ -235,12 +271,17 @@ export function AccountAuthForms({
             {hasBookingParams ? (
               <p className="mt-2 inline-flex items-center gap-2 border border-emerald-500/40 bg-emerald-950/20 px-3 py-2 text-xs text-emerald-200">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
-                <span>Tu reserva está vinculada automáticamente. Solo elegí tu alias y email.</span>
+                <span>
+                  Tu reserva está vinculada automáticamente.{" "}
+                  {emailEnabled
+                    ? "Solo elegí tu alias y email."
+                    : "Solo elegí tu alias y activá tu acceso con huella / Face ID."}
+                </span>
               </p>
             ) : (
               <p className="mt-1.5 text-xs leading-relaxed text-mist">
-                Cuando confirmás un pago, te llega un enlace directo que rellena tu reserva automáticamente.
-                Solo tenés que poner tu alias y tu email para recibir acceso.
+                Cuando confirmás un pago, te aparece un enlace directo que vincula tu reserva
+                automáticamente sin tener que escribir códigos.
               </p>
             )}
           </div>
@@ -257,7 +298,9 @@ export function AccountAuthForms({
               />
             </label>
             <label className="block text-xs text-mist">
-              Tu email *
+              {emailEnabled
+                ? "Tu email (opcional si usás huella / Face ID)"
+                : "Tu email (opcional, solo para tu perfil)"}
               <input
                 type="email"
                 placeholder="tuemail@ejemplo.com"
@@ -275,7 +318,7 @@ export function AccountAuthForms({
               </summary>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="block text-xs text-mist">
-                  ID de reserva *
+                  ID de reserva
                   <input
                     placeholder="bk_..."
                     value={bookingId}
@@ -284,7 +327,7 @@ export function AccountAuthForms({
                   />
                 </label>
                 <label className="block text-xs text-mist">
-                  Código de seguridad (token) *
+                  Código de seguridad (token)
                   <input
                     type="password"
                     value={statusToken}
@@ -320,22 +363,28 @@ export function AccountAuthForms({
             </div>
           </details>
 
-          <TurnstileWidget key="post-ts" onToken={onTurnstileToken} />
+          {emailEnabled && <TurnstileWidget key="post-ts" onToken={onTurnstileToken} />}
 
           <div className="flex flex-wrap gap-3">
-            <button
-              type="submit"
-              disabled={busy}
-              className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
-            >
-              <Mail className="h-4 w-4" />
-              <span>Enviar enlace a mi email</span>
-            </button>
+            {emailEnabled && (
+              <button
+                type="submit"
+                disabled={busy}
+                className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
+              >
+                <Mail className="h-4 w-4" />
+                <span>Enviar enlace a mi email</span>
+              </button>
+            )}
             <button
               type="button"
               disabled={busy}
               onClick={() => onRegisterPasskey("post")}
-              className="inline-flex min-h-[48px] items-center gap-2 border hairline-gold bg-void px-5 py-3 text-xs font-semibold uppercase tracking-[0.12em] text-gold hover:bg-elevated disabled:opacity-60"
+              className={`inline-flex min-h-[48px] items-center gap-2 px-6 py-3 text-xs font-semibold uppercase tracking-[0.12em] disabled:opacity-60 ${
+                emailEnabled
+                  ? "border hairline-gold bg-void text-gold hover:bg-elevated"
+                  : "bg-crimson text-white hover:bg-[#dc1e63]"
+              }`}
             >
               <Fingerprint className="h-4 w-4" />
               <span>Activar con huella / Face ID</span>

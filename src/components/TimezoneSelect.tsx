@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { formatFriendlyTimezone } from "@/lib/timezone-label";
 
 const COMMON_TIMEZONES = [
   "America/Argentina/Buenos_Aires",
@@ -69,7 +70,7 @@ export function TimezoneSelect({ value, onChange, id, className }: TimezoneSelec
       <optgroup label="Zonas más frecuentes">
         {options.priority.map((tz) => (
           <option key={tz} value={tz}>
-            {tz.replace(/_/g, " ")}
+            {formatFriendlyTimezone(tz)}
           </option>
         ))}
       </optgroup>
@@ -77,7 +78,7 @@ export function TimezoneSelect({ value, onChange, id, className }: TimezoneSelec
         <optgroup label="Todas las zonas horarias">
           {options.other.map((tz) => (
             <option key={tz} value={tz}>
-              {tz.replace(/_/g, " ")}
+              {formatFriendlyTimezone(tz)}
             </option>
           ))}
         </optgroup>

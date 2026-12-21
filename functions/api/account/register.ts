@@ -37,6 +37,16 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
+  if (!context.env.RESEND_API_KEY || !context.env.RESEND_FROM_EMAIL) {
+    return jsonResponse(
+      {
+        error:
+          "El registro por correo no está habilitado todavía. Podés crear tu cuenta con huella / Face ID.",
+      },
+      503
+    );
+  }
+
   const result = await requestPreBookingMagicLink(context.env.DB, context.env, {
     email: body.email || "",
     alias: body.alias || "",
@@ -54,7 +64,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     ok: true,
     expiresAt: result.expiresAt,
     message:
-      "Te enviamos un enlace mágico de un solo uso. Tener cuenta no otorga acceso a Juli ni prioridad hasta confirmar un pago.",
+      "Te enviamos un enlace de acceso de un solo uso. Tener cuenta no otorga acceso a Juli ni prioridad hasta confirmar un pago.",
     ...(result.devMagicToken ? { devMagicToken: result.devMagicToken } : {}),
   });
 }

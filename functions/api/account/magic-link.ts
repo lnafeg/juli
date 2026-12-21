@@ -43,6 +43,16 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
+  if (!context.env.RESEND_API_KEY || !context.env.RESEND_FROM_EMAIL) {
+    return jsonResponse(
+      {
+        error:
+          "El envío de enlaces por correo no está habilitado todavía. Activá tu acceso con huella / Face ID.",
+      },
+      503
+    );
+  }
+
   const result = await requestPostPaymentMagicLink(context.env.DB, context.env, {
     bookingId: body.bookingId || "",
     statusToken: body.statusToken || "",

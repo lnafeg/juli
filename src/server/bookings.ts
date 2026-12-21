@@ -53,6 +53,7 @@ export interface WeeklyAvailabilityResponse {
   minWeekStartAr: string;
   maxWeekStartAr: string;
   maxWeeksAhead: number;
+  maxDaysAhead: number;
   argentinaTimezone: string;
   hostTimezone: string;
   hostLocationLabel: string;
@@ -72,6 +73,12 @@ export interface WeeklyAvailabilityResponse {
     expectedCurrency: string;
   }>;
   days: Array<{
+    dateAr: string;
+    hostTimezone?: string;
+    hostLocationLabel?: string;
+    slots: PublicSlotDTO[];
+  }>;
+  upcomingDays: Array<{
     dateAr: string;
     hostTimezone?: string;
     hostLocationLabel?: string;
@@ -115,6 +122,9 @@ export async function getWeeklyAvailability(
     sessionTypes.find((st) => st.id === params.sessionTypeId || st.slug === params.sessionTypeId) ??
     sessionTypes[0];
 
+  const maxDaysAhead = MAX_BOOKING_WEEKS_AHEAD * 7;
+  const horizonEndAr = addDaysToDateStr(todayHost, maxDaysAhead);
+
   if (!activeType) {
     return {
       weekStartAr,
@@ -122,6 +132,7 @@ export async function getWeeklyAvailability(
       minWeekStartAr,
       maxWeekStartAr,
       maxWeeksAhead: MAX_BOOKING_WEEKS_AHEAD,
+      maxDaysAhead,
       argentinaTimezone: host.hostTimezone,
       hostTimezone: host.hostTimezone,
       hostLocationLabel: host.hostLocationLabel,
@@ -131,8 +142,12 @@ export async function getWeeklyAvailability(
         dateAr: addDaysToDateStr(weekStartAr, i),
         slots: [],
       })),
+      upcomingDays: [],
     };
   }
+
+  const queryRangeStart = weekStartAr < todayHost ? weekStartAr : todayHost;
+  const queryRangeEnd = weekEndAr > horizonEndAr ? weekEndAr : horizonEndAr;
 
   const [templatesRes, exceptionsRes, occupiedRes] = await Promise.all([
     db
@@ -145,7 +160,7 @@ export async function getWeeklyAvailability(
          WHERE date_ar >= ? AND date_ar <= ?
            AND (session_type_id IS NULL OR session_type_id = ?)`
       )
-      .bind(weekStartAr, weekEndAr, activeType.id)
+      .bind(queryRangeStart, queryRangeEnd, activeType.id)
       .all<DateExceptionRecord>(),
     db
       .prepare(
@@ -160,7 +175,7 @@ export async function getWeeklyAvailability(
            )
          GROUP BY slot_start_utc`
       )
-      .bind(activeType.id, weekStartAr, weekEndAr, nowIso)
+      .bind(activeType.id, queryRangeStart, queryRangeEnd, nowIso)
       .all<{ slot_start_utc: string; cnt: number }>(),
   ]);
 
@@ -169,8 +184,7 @@ export async function getWeeklyAvailability(
     occupiedMap.set(row.slot_start_utc, Number(row.cnt));
   }
 
-  const days = Array.from({ length: 7 }, (_, idx) => {
-    const dateAr = addDaysToDateStr(weekStartAr, idx);
+  const buildDayEntry = (dateAr: string) => {
     const candidates = generateDaySlots(
       activeType,
       dateAr,
@@ -191,7 +205,19 @@ export async function getWeeklyAvailability(
       hostLocationLabel: dayLocation,
       slots,
     };
-  });
+  };
+
+  const days = Array.from({ length: 7 }, (_, idx) =>
+    buildDayEntry(addDaysToDateStr(weekStartAr, idx))
+  );
+
+  const upcomingDays: WeeklyAvailabilityResponse["upcomingDays"] = [];
+  for (let i = 0; i <= maxDaysAhead; i++) {
+    const entry = buildDayEntry(addDaysToDateStr(todayHost, i));
+    if (entry.slots.some((s) => s.status !== "cerrado")) {
+      upcomingDays.push(entry);
+    }
+  }
 
   return {
     weekStartAr,
@@ -199,6 +225,7 @@ export async function getWeeklyAvailability(
     minWeekStartAr,
     maxWeekStartAr,
     maxWeeksAhead: MAX_BOOKING_WEEKS_AHEAD,
+    maxDaysAhead,
     argentinaTimezone: host.hostTimezone,
     hostTimezone: host.hostTimezone,
     hostLocationLabel: host.hostLocationLabel,
@@ -218,6 +245,7 @@ export async function getWeeklyAvailability(
       expectedCurrency: st.expected_currency,
     })),
     days,
+    upcomingDays,
   };
 }
 

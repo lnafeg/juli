@@ -28,6 +28,7 @@ function base64UrlToUint8(val: string): Uint8Array {
 
 export function AccountPortal() {
   const [authTab, setAuthTab] = useState<"login" | "register" | "post_payment">("login");
+  const [emailEnabled, setEmailEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfileDTO | null>(null);
   const [bookings, setBookings] = useState<LinkedBookingDTO[]>([]);
@@ -83,6 +84,15 @@ export function AccountPortal() {
     } catch {
       // Keep default
     }
+
+    fetch("/api/account/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { emailEnabled?: boolean } | null) => {
+        setEmailEnabled(Boolean(json?.emailEnabled));
+      })
+      .catch(() => {
+        setEmailEnabled(false);
+      });
 
     const params = new URLSearchParams(window.location.search);
     const qBookingId = params.get("bookingId");
@@ -153,7 +163,7 @@ export function AccountPortal() {
 
   const handlePasskeyLogin = async () => {
     if (!window.PublicKeyCredential) {
-      setError("Tu navegador no soporta acceso con huella / Face ID. Usá el enlace por email.");
+      setError("Tu navegador no soporta acceso con huella / Face ID.");
       return;
     }
     setBusy(true);
@@ -278,7 +288,7 @@ export function AccountPortal() {
 
   const handleRegisterPasskey = async (mode: "pre" | "post") => {
     if (!window.PublicKeyCredential) {
-      setError("Tu navegador no soporta acceso con huella / Face ID. Usá el enlace por email.");
+      setError("Tu navegador no soporta acceso con huella / Face ID.");
       return;
     }
     setBusy(true);
@@ -335,7 +345,7 @@ export function AccountPortal() {
       const resp = credential.response as AuthenticatorAttestationResponse;
       const spki = resp.getPublicKey?.();
       if (!spki) {
-        setError("Tu navegador no admite este método. Usá el enlace por email.");
+        setError("Tu navegador no admite huella / Face ID en este dispositivo.");
         return;
       }
 
@@ -480,6 +490,7 @@ export function AccountPortal() {
       ) : (
         <AccountAuthForms
           authTab={authTab}
+          emailEnabled={emailEnabled}
           onChangeTab={(next) => {
             setAuthTab(next);
             setError(null);

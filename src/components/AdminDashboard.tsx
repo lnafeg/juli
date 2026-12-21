@@ -71,7 +71,7 @@ export function AdminDashboard() {
       const res = await fetch("/api/admin/overview", { credentials: "include" });
       if (res.status === 401 || res.status === 403) {
         setAuthError(
-          "Acceso exclusivo para Juli. Para entrar al panel, iniciá sesión primero con tu cuenta autorizada en Cloudflare Access y luego recargá esta página. Si ya iniciaste sesión y seguís viendo este aviso, verificá que tu email esté habilitado en la política de Access."
+          "Acceso exclusivo para Juli. Iniciá sesión con Google o con tu correo y contraseña autorizados."
         );
         setData(null);
         return;

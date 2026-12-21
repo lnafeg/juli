@@ -30,6 +30,16 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
+  if (!context.env.RESEND_API_KEY || !context.env.RESEND_FROM_EMAIL) {
+    return jsonResponse(
+      {
+        error:
+          "El acceso por correo no está habilitado todavía. Usá huella / Face ID para entrar.",
+      },
+      503
+    );
+  }
+
   const result = await requestReturningLoginMagicLink(context.env.DB, context.env, {
     email: body.email || "",
   });

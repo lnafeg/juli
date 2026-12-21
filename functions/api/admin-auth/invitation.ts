@@ -6,11 +6,12 @@ export async function onRequestGet(context: PagesFunctionContext): Promise<Respo
   const url = new URL(context.request.url);
   const token = url.searchParams.get("token") || "";
   const result = await validateAdminAccessCode(context.env.DB, context.env, token);
-  const googleEnabled = Boolean(context.env.GOOGLE_OAUTH_CLIENT_ID);
+  const googleClientId = context.env.GOOGLE_OAUTH_CLIENT_ID || null;
+  const googleEnabled = Boolean(googleClientId);
   const emailVerificationEnabled = Boolean(context.env.RESEND_API_KEY);
   if (!result.valid) {
     return jsonResponse(
-      { valid: false, reason: result.reason, googleEnabled, emailVerificationEnabled },
+      { valid: false, reason: result.reason, googleEnabled, googleClientId, emailVerificationEnabled },
       200
     );
   }
@@ -22,6 +23,7 @@ export async function onRequestGet(context: PagesFunctionContext): Promise<Respo
     label: result.label,
     expiresAt: result.kind === "invitation" ? result.expiresAt : null,
     googleEnabled,
+    googleClientId,
     emailVerificationEnabled,
     canClaimPassword,
   });

@@ -20,6 +20,7 @@ import type {
 } from "./AdminScheduleTabs";
 import { AdminTravelCard, type AdminHostSettings } from "./AdminTravelCard";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { formatFriendlyTimezone } from "@/lib/timezone-label";
 
 export type { AdminHostSettings };
 
@@ -619,8 +620,8 @@ export function AdminVisualSchedule({
                       {!ex.is_closed && (
                         <p className="inline-flex items-center gap-1 text-[11px] text-gold">
                           <Globe className="h-3 w-3" />
-                          {ex.host_location_label || hostSettings.hostLocationLabel} (
-                          {ex.host_timezone || hostSettings.hostTimezone})
+                          {ex.host_location_label || hostSettings.hostLocationLabel} ·{" "}
+                          {formatFriendlyTimezone(ex.host_timezone || hostSettings.hostTimezone)}
                         </p>
                       )}
                       {ex.reason && <p className="text-[11px] text-mist">{ex.reason}</p>}

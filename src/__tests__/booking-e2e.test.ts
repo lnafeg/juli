@@ -370,4 +370,45 @@ describe("Reservas, concurrencia, expiración, webhook Throne Ed25519 y outbox",
       expect(held.booking.hostLocationLabel).toBe("España");
     }
   });
+
+  it("muestra y permite reservar fechas liberadas en upcomingDays aunque NO exista ninguna plantilla semanal", async () => {
+    // Delete all recurring weekly templates
+    await db.prepare("DELETE FROM weekly_templates").run();
+
+    // Release a single date 30 days after BASE_NOW_ISO (2027-02-03) in Europe/Madrid
+    const created = await createDateException(db, {
+      sessionTypeId: SESSION_TYPE_ID,
+      dateAr: "2027-02-03",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "19:30",
+      capacityOverride: 1,
+      hostTimezone: "Europe/Madrid",
+      hostLocationLabel: "España",
+      reason: "Solo este día",
+    });
+    expect(created.ok).toBe(true);
+
+    const avail = await getWeeklyAvailability(db, {
+      sessionTypeId: SESSION_TYPE_ID,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(avail.upcomingDays).toHaveLength(1);
+    expect(avail.upcomingDays[0]?.dateAr).toBe("2027-02-03");
+    expect(avail.upcomingDays[0]?.hostLocationLabel).toBe("España");
+    expect(avail.upcomingDays[0]?.slots.length).toBeGreaterThan(0);
+
+    const firstSlot = avail.upcomingDays[0].slots[0];
+    const held = await createBookingHold(db, {
+      sessionTypeId: SESSION_TYPE_ID,
+      slotStartUtc: firstSlot.startUtc,
+      visitorTimezone: "Europe/Madrid",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(held.ok).toBe(true);
+    if (held.ok) {
+      expect(held.booking.slotDateAr).toBe("2027-02-03");
+      expect(held.booking.hostLocationLabel).toBe("España");
+    }
+  });
 });

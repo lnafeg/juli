@@ -28,6 +28,7 @@ export function AdminInviteClaim() {
   const [loading, setLoading] = useState(true);
   const [valid, setValid] = useState(false);
   const [label, setLabel] = useState("");
+  const [googleClientId, setGoogleClientId] = useState(GOOGLE_CLIENT_ID);
   const [googleEnabled, setGoogleEnabled] = useState(false);
   const [canClaimPassword, setCanClaimPassword] = useState(false);
   const [email, setEmail] = useState("");
@@ -77,11 +78,14 @@ export function AdminInviteClaim() {
           valid?: boolean;
           label?: string;
           googleEnabled?: boolean;
+          googleClientId?: string | null;
           canClaimPassword?: boolean;
         }) => {
+          const resolvedClientId = json.googleClientId || GOOGLE_CLIENT_ID;
           setValid(Boolean(json.valid));
           setLabel(json.label || "");
-          setGoogleEnabled(Boolean(json.googleEnabled && GOOGLE_CLIENT_ID));
+          setGoogleClientId(resolvedClientId);
+          setGoogleEnabled(Boolean(json.googleEnabled && resolvedClientId));
           setCanClaimPassword(Boolean(json.canClaimPassword));
           if (!json.valid) {
             setError("Esta invitación no es válida, caducó o ya fue utilizada.");
@@ -117,12 +121,12 @@ export function AdminInviteClaim() {
   };
 
   useEffect(() => {
-    if (!valid || !googleEnabled || !GOOGLE_CLIENT_ID) return;
+    if (!valid || !googleEnabled || !googleClientId) return;
     const mountGoogle = () => {
       const el = document.getElementById("google-admin-btn");
       if (!el || !window.google?.accounts?.id) return;
       window.google.accounts.id.initialize({
-        client_id: GOOGLE_CLIENT_ID,
+        client_id: googleClientId,
         callback: (resp) => {
           if (resp.credential) void claimWithGoogle(resp.credential);
         },
@@ -146,7 +150,7 @@ export function AdminInviteClaim() {
     } else {
       mountGoogle();
     }
-  }, [valid, googleEnabled]);
+  }, [valid, googleEnabled, googleClientId]);
 
   const handlePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
