@@ -19,7 +19,7 @@ import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedu
 import { AdminAccessPanel } from "./AdminAccessPanel";
 import { AdminLoginGate } from "./AdminLoginGate";
 
-interface AdminBooking {
+export interface AdminBooking {
   id: string;
   sessionTypeId: string;
   slotDateAr: string;
@@ -193,6 +193,8 @@ export function AdminDashboard() {
               sessionTypes={data.sessionTypes}
               templates={data.templates}
               exceptions={data.exceptions}
+              bookings={data.bookings}
+              onBookingAction={handleBookingAction}
               onFeedback={setFeedback}
               onRefresh={loadOverview}
             />

@@ -12,6 +12,7 @@ import {
   Trash2,
   Users,
 } from "lucide-react";
+import type { AdminBooking } from "./AdminDashboard";
 import type {
   AdminException,
   AdminSessionType,
@@ -105,11 +106,36 @@ function buildMonthGrid(year: number, monthIndex: number): Array<string | null> 
   return cells;
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  held: "Apartada (15 min)",
+  confirmed: "Confirmada",
+  manual_review: "Revisión manual",
+  completed: "Completada",
+  cancelled: "Cancelada",
+  expired: "Expirada",
+  no_show: "No-show",
+};
+
+function formatSlotTimeInTz(utcIso: string, tz: string): string {
+  try {
+    return new Intl.DateTimeFormat("es-AR", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+      timeZone: tz,
+    }).format(new Date(utcIso));
+  } catch {
+    return utcIso.slice(11, 16);
+  }
+}
+
 interface AdminVisualScheduleProps {
   hostSettings: AdminHostSettings;
   sessionTypes: AdminSessionType[];
   templates: AdminTemplate[];
   exceptions: AdminException[];
+  bookings: AdminBooking[];
+  onBookingAction: (id: string, action: string) => Promise<void>;
   onFeedback: (msg: string) => void;
   onRefresh: () => Promise<void>;
 }
@@ -119,6 +145,8 @@ export function AdminVisualSchedule({
   sessionTypes,
   templates,
   exceptions,
+  bookings,
+  onBookingAction,
   onFeedback,
   onRefresh,
 }: AdminVisualScheduleProps) {
@@ -173,10 +201,41 @@ export function AdminVisualSchedule({
     return map;
   }, [exceptions]);
 
+  const bookingsByDate = useMemo(() => {
+    const map = new Map<string, AdminBooking[]>();
+    for (const b of bookings) {
+      const list = map.get(b.slotDateAr) ?? [];
+      list.push(b);
+      map.set(b.slotDateAr, list);
+    }
+    for (const list of map.values()) {
+      list.sort((a, b) => a.slotStartUtc.localeCompare(b.slotStartUtc));
+    }
+    return map;
+  }, [bookings]);
+
   const selectedDateExceptions = useMemo(
     () => exceptionsByDate.get(selectedDate) ?? [],
     [exceptionsByDate, selectedDate]
   );
+
+  const selectedDateBookings = useMemo(
+    () => bookingsByDate.get(selectedDate) ?? [],
+    [bookingsByDate, selectedDate]
+  );
+
+  const selectedActiveBookingsCount = useMemo(
+    () =>
+      selectedDateBookings.filter(
+        (b) => b.status === "confirmed" || b.status === "held" || b.status === "manual_review"
+      ).length,
+    [selectedDateBookings]
+  );
+
+  const selectedDayTz = useMemo(() => {
+    const firstOpen = selectedDateExceptions.find((e) => e.is_closed === 0 && e.host_timezone);
+    return firstOpen?.host_timezone || hostSettings.hostTimezone;
+  }, [selectedDateExceptions, hostSettings.hostTimezone]);
 
   const upcomingOpenDates = useMemo(
     () =>
@@ -355,6 +414,11 @@ export function AdminVisualSchedule({
 
                 const dayNum = Number(dateStr.slice(8, 10));
                 const list = exceptionsByDate.get(dateStr) ?? [];
+                const dayBookings = bookingsByDate.get(dateStr) ?? [];
+                const activeBookings = dayBookings.filter(
+                  (b) => b.status === "confirmed" || b.status === "held" || b.status === "manual_review" || b.status === "completed"
+                );
+                const reviewCount = dayBookings.filter((b) => b.status === "manual_review").length;
                 const openCount = list.filter((e) => e.is_closed === 0).length;
                 const closedCount = list.filter((e) => e.is_closed === 1).length;
                 const isSelected = dateStr === selectedDate;
@@ -367,16 +431,20 @@ export function AdminVisualSchedule({
                     key={dateStr}
                     type="button"
                     onClick={() => setSelectedDate(dateStr)}
-                    className={`flex min-h-[60px] flex-col items-start justify-between border p-1.5 text-left transition-colors sm:p-2 ${
+                    className={`flex min-h-[68px] flex-col items-start justify-between border p-1.5 text-left transition-colors sm:p-2 ${
                       isSelected
                         ? "border-gold bg-elevated text-ivory"
-                        : openCount > 0
-                          ? "border-emerald-500/45 bg-emerald-950/20 text-ivory hover:border-gold"
-                          : closedCount > 0
-                            ? "border-crimson-bright/40 bg-crimson/10 text-mist hover:border-gold"
-                            : isPast
-                              ? "border-white/5 bg-void/40 text-mist/45 hover:border-white/20"
-                              : "hairline-subtle bg-void/80 text-ivory hover:border-gold/60"
+                        : reviewCount > 0
+                          ? "border-crimson-bright/70 bg-crimson/15 text-ivory hover:border-gold"
+                          : activeBookings.length > 0
+                            ? "border-gold/55 bg-gold/10 text-ivory hover:border-gold"
+                            : openCount > 0
+                              ? "border-emerald-500/45 bg-emerald-950/20 text-ivory hover:border-gold"
+                              : closedCount > 0
+                                ? "border-crimson-bright/40 bg-crimson/10 text-mist hover:border-gold"
+                                : isPast
+                                  ? "border-white/5 bg-void/40 text-mist/45 hover:border-white/20"
+                                  : "hairline-subtle bg-void/80 text-ivory hover:border-gold/60"
                     }`}
                   >
                     <span className="flex w-full items-center justify-between text-xs font-semibold tabular-nums">
@@ -387,17 +455,26 @@ export function AdminVisualSchedule({
                     </span>
 
                     <div className="flex w-full flex-col gap-0.5">
+                      {reviewCount > 0 ? (
+                        <span className="truncate text-[10px] font-semibold text-crimson-bright">
+                          {reviewCount} rev. manual
+                        </span>
+                      ) : activeBookings.length > 0 ? (
+                        <span className="truncate text-[10px] font-semibold text-gold">
+                          {activeBookings.length} reserva{activeBookings.length === 1 ? "" : "s"}
+                        </span>
+                      ) : null}
                       {openCount > 0 && (
                         <span className="truncate text-[10px] font-medium text-emerald-300">
                           {openCount} franja{openCount === 1 ? "" : "s"}
                         </span>
                       )}
                       {firstOpenLoc && (
-                        <span className="hidden truncate text-[9px] text-gold sm:inline">
+                        <span className="hidden truncate text-[9px] text-gold/85 sm:inline">
                           {firstOpenLoc}
                         </span>
                       )}
-                      {closedCount > 0 && openCount === 0 && (
+                      {closedCount > 0 && openCount === 0 && activeBookings.length === 0 && (
                         <span className="text-[10px] text-crimson-bright">Cerrado</span>
                       )}
                     </div>
@@ -412,8 +489,12 @@ export function AdminVisualSchedule({
                 Día liberado
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 border border-crimson-bright/60 bg-crimson/20" />
-                Día bloqueado
+                <span className="h-2.5 w-2.5 border border-gold/80 bg-gold/20" />
+                Con reservas
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 border border-crimson-bright/80 bg-crimson/25" />
+                Revisión / Cerrado
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <span className="h-2.5 w-2.5 border border-gold bg-elevated" />
@@ -429,6 +510,95 @@ export function AdminVisualSchedule({
               <h3 className="mt-0.5 font-display text-xl capitalize text-ivory">
                 {formatDateReadable(selectedDate)}
               </h3>
+            </div>
+
+            {/* Registros / reservas del día seleccionado */}
+            <div className="space-y-2 border-b hairline-subtle pb-4">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-xs font-medium text-ivory">
+                  Registros en esta fecha ({selectedDateBookings.length})
+                </p>
+              </div>
+              {selectedDateBookings.length === 0 ? (
+                <p className="text-xs text-mist">Todavía nadie se apuntó en esta fecha.</p>
+              ) : (
+                <div className="space-y-2">
+                  {selectedDateBookings.map((b) => (
+                    <div
+                      key={b.id}
+                      className="space-y-2 border hairline-gold/50 bg-surface p-3 text-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-1.5">
+                        <span className="font-semibold text-ivory tabular-nums">
+                          {formatSlotTimeInTz(b.slotStartUtc, selectedDayTz)} · {b.expectedItemName}
+                        </span>
+                        <span
+                          className={`border px-1.5 py-0.5 text-[10px] font-semibold uppercase ${
+                            b.status === "manual_review"
+                              ? "border-crimson-bright text-crimson-bright"
+                              : b.status === "confirmed" || b.status === "completed"
+                                ? "border-emerald-500/60 text-emerald-300"
+                                : "hairline-gold text-gold"
+                          }`}
+                        >
+                          {STATUS_LABELS[b.status] || b.status}
+                        </span>
+                      </div>
+
+                      <p className="text-[11px] text-mist">
+                        {(b.expectedAmountMinor / 100).toFixed(2)} {b.expectedCurrency}
+                        {b.throneGifterUsername ? ` · ${b.throneGifterUsername}` : ""}
+                        {b.codeHint ? ` · Cód. ··${b.codeHint}` : ""}
+                      </p>
+
+                      {b.manualReviewReason && (
+                        <p className="text-[11px] text-crimson-bright">
+                          Revisión: {b.manualReviewReason}
+                        </p>
+                      )}
+
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {(b.status === "manual_review" || b.status === "held") && (
+                          <button
+                            type="button"
+                            onClick={() => onBookingAction(b.id, "approve")}
+                            className="min-h-[30px] bg-crimson px-2.5 text-[11px] font-semibold text-white hover:bg-[#dc1e63]"
+                          >
+                            Aprobar
+                          </button>
+                        )}
+                        {b.status !== "cancelled" && b.status !== "completed" && b.status !== "expired" && (
+                          <button
+                            type="button"
+                            onClick={() => onBookingAction(b.id, "reject")}
+                            className="min-h-[30px] border hairline-subtle px-2.5 text-[11px] text-mist hover:text-ivory"
+                          >
+                            Cancelar
+                          </button>
+                        )}
+                        {b.status === "confirmed" && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => onBookingAction(b.id, "complete")}
+                              className="min-h-[30px] border hairline-gold px-2.5 text-[11px] text-gold hover:bg-elevated"
+                            >
+                              Completada
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => onBookingAction(b.id, "no_show")}
+                              className="min-h-[30px] border hairline-subtle px-2.5 text-[11px] text-mist hover:text-ivory"
+                            >
+                              No-show
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Franjas existentes en ese día */}
@@ -597,6 +767,13 @@ export function AdminVisualSchedule({
                     </div>
                   </div>
                 </>
+              )}
+
+              {mode === "closed" && selectedActiveBookingsCount > 0 && (
+                <p className="border-l-2 border-crimson-bright bg-crimson/10 px-3 py-2 text-[11px] text-ivory">
+                  Ojo: esta fecha ya tiene {selectedActiveBookingsCount} reserva(s) activa(s).
+                  Bloquearla impide nuevas reservas, pero no cancela automáticamente las existentes.
+                </p>
               )}
 
               <label className="block text-[11px] text-mist">
