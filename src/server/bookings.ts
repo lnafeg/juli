@@ -73,6 +73,8 @@ export interface WeeklyAvailabilityResponse {
   }>;
   days: Array<{
     dateAr: string;
+    hostTimezone?: string;
+    hostLocationLabel?: string;
     slots: PublicSlotDTO[];
   }>;
 }
@@ -175,12 +177,20 @@ export async function getWeeklyAvailability(
       templatesRes.results,
       exceptionsRes.results,
       nowDate.getTime(),
-      host.hostTimezone
+      host.hostTimezone,
+      host.hostLocationLabel
     );
     const slots = candidates.map((cand) =>
       buildPublicSlotDTO(activeType, cand, occupiedMap.get(cand.startUtc) ?? 0)
     );
-    return { dateAr, slots };
+    const dayTz = candidates[0]?.hostTimezone || host.hostTimezone;
+    const dayLocation = candidates[0]?.hostLocationLabel || host.hostLocationLabel;
+    return {
+      dateAr,
+      hostTimezone: dayTz,
+      hostLocationLabel: dayLocation,
+      slots,
+    };
   });
 
   return {
@@ -285,6 +295,8 @@ export async function createBookingHold(
 
   const host = await readHostSettings(db);
   const dateLocal = utcToZonedDateStr(slotStartDate, host.hostTimezone);
+  const prevDate = addDaysToDateStr(dateLocal, -1);
+  const nextDate = addDaysToDateStr(dateLocal, 1);
 
   const [templatesRes, exceptionsRes] = await Promise.all([
     db
@@ -294,22 +306,41 @@ export async function createBookingHold(
     db
       .prepare(
         `SELECT * FROM date_exceptions
-         WHERE date_ar = ? AND (session_type_id IS NULL OR session_type_id = ?)`
+         WHERE date_ar >= ? AND date_ar <= ?
+           AND (session_type_id IS NULL OR session_type_id = ?)`
       )
-      .bind(dateLocal, sessionType.id)
+      .bind(prevDate, nextDate, sessionType.id)
       .all<DateExceptionRecord>(),
   ]);
 
-  const candidates = generateDaySlots(
+  let candidate = generateDaySlots(
     sessionType,
     dateLocal,
     templatesRes.results,
     exceptionsRes.results,
     nowMs,
-    host.hostTimezone
-  );
+    host.hostTimezone,
+    host.hostLocationLabel
+  ).find((c) => c.startUtc === normalizedStartUtc);
 
-  const candidate = candidates.find((c) => c.startUtc === normalizedStartUtc);
+  if (!candidate) {
+    for (const altDate of [prevDate, nextDate]) {
+      const found = generateDaySlots(
+        sessionType,
+        altDate,
+        templatesRes.results,
+        exceptionsRes.results,
+        nowMs,
+        host.hostTimezone,
+        host.hostLocationLabel
+      ).find((c) => c.startUtc === normalizedStartUtc);
+      if (found) {
+        candidate = found;
+        break;
+      }
+    }
+  }
+
   if (!candidate || candidate.closed) {
     return {
       ok: false,
@@ -406,8 +437,8 @@ export async function createBookingHold(
       slotStartUtc: candidate.startUtc,
       slotEndUtc: candidate.endUtc,
       slotDateAr: candidate.dateAr,
-      slotTimeAr: utcToZonedTimeStr(slotStartDate, host.hostTimezone),
-      hostLocationLabel: host.hostLocationLabel,
+      slotTimeAr: utcToZonedTimeStr(slotStartDate, candidate.hostTimezone || host.hostTimezone),
+      hostLocationLabel: candidate.hostLocationLabel || host.hostLocationLabel,
       throneItemName: sessionType.throne_item_name,
       throneItemUrl: sessionType.throne_item_url,
       expectedAmountMinor: sessionType.expected_amount_minor,

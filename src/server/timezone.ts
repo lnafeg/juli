@@ -138,6 +138,8 @@ export interface GeneratedSlotCandidate {
   endUtc: string;
   capacity: number;
   closed: boolean;
+  hostTimezone?: string;
+  hostLocationLabel?: string | null;
 }
 
 /**
@@ -150,7 +152,8 @@ export function generateDaySlots(
   templates: WeeklyTemplateRecord[],
   exceptions: DateExceptionRecord[],
   nowMs: number,
-  hostTimeZone = DEFAULT_HOST_TIMEZONE
+  hostTimeZone = DEFAULT_HOST_TIMEZONE,
+  hostLocationLabel: string | null = null
 ): GeneratedSlotCandidate[] {
   const dow = getDayOfWeekAr(dateLocal);
   const dayExceptions = exceptions.filter(
@@ -170,16 +173,28 @@ export function generateDaySlots(
     (ex) => ex.is_closed === 0 && ex.start_time_ar && ex.end_time_ar
   );
 
-  const windows: Array<{ startMin: number; endMin: number; capacity: number; forceClosed: boolean }> =
-    [];
+  const windows: Array<{
+    startMin: number;
+    endMin: number;
+    capacity: number;
+    forceClosed: boolean;
+    timeZone: string;
+    locationLabel: string | null;
+  }> = [];
 
   if (customOpenExceptions.length > 0 && !specificClosed) {
     for (const ex of customOpenExceptions) {
+      const tz =
+        ex.host_timezone && isValidIanaTimeZone(ex.host_timezone)
+          ? ex.host_timezone
+          : hostTimeZone;
       windows.push({
         startMin: parseTimeToMinutes(ex.start_time_ar!),
         endMin: parseTimeToMinutes(ex.end_time_ar!),
         capacity: ex.capacity_override ?? sessionType.default_capacity,
         forceClosed: false,
+        timeZone: tz,
+        locationLabel: ex.host_location_label || hostLocationLabel,
       });
     }
   } else {
@@ -193,6 +208,8 @@ export function generateDaySlots(
         endMin: parseTimeToMinutes(tpl.end_time_ar),
         capacity: tpl.capacity_override ?? sessionType.default_capacity,
         forceClosed: closedDay,
+        timeZone: hostTimeZone,
+        locationLabel: hostLocationLabel,
       });
     }
   }
@@ -205,8 +222,8 @@ export function generateDaySlots(
   for (const w of windows) {
     let cursor = w.startMin;
     while (cursor + sessionType.duration_minutes <= w.endMin) {
-      const startDt = localDateTimeToUtc(dateLocal, cursor, hostTimeZone);
-      const endDt = localDateTimeToUtc(dateLocal, cursor + sessionType.duration_minutes, hostTimeZone);
+      const startDt = localDateTimeToUtc(dateLocal, cursor, w.timeZone);
+      const endDt = localDateTimeToUtc(dateLocal, cursor + sessionType.duration_minutes, w.timeZone);
       const startUtc = startDt.toISOString();
 
       if (!seen.has(startUtc)) {
@@ -220,6 +237,8 @@ export function generateDaySlots(
           endUtc: endDt.toISOString(),
           capacity: Math.max(1, w.capacity),
           closed: w.forceClosed || pastOrTooSoon,
+          hostTimezone: w.timeZone,
+          hostLocationLabel: w.locationLabel,
         });
       }
       cursor += step;
@@ -257,5 +276,7 @@ export function buildPublicSlotDTO(
     capacity: candidate.capacity,
     remaining: candidate.closed ? 0 : remaining,
     status,
+    hostTimezone: candidate.hostTimezone,
+    hostLocationLabel: candidate.hostLocationLabel,
   };
 }

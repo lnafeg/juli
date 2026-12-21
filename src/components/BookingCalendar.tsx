@@ -34,7 +34,12 @@ interface AvailabilityPayload {
   hostLocationLabel?: string;
   travelNotice?: string;
   sessionTypes: SessionTypeItem[];
-  days: Array<{ dateAr: string; slots: PublicSlotDTO[] }>;
+  days: Array<{
+    dateAr: string;
+    hostTimezone?: string;
+    hostLocationLabel?: string;
+    slots: PublicSlotDTO[];
+  }>;
 }
 
 function shiftDateStr(dateStr: string, days: number): string {
@@ -219,7 +224,7 @@ export function BookingCalendar() {
               Reservas con verificación automática en Throne
             </p>
             <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-ivory sm:text-5xl">
-              Agenda semanal de sesiones
+              Agenda de fechas disponibles
             </h2>
           </div>
 
@@ -346,73 +351,111 @@ export function BookingCalendar() {
             <span>Cargando franjas disponibles...</span>
           </div>
         ) : data && data.sessionTypes.length > 0 ? (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-7">
-            {data.days.map((day) => (
-              <div key={day.dateAr} className="flex flex-col border hairline-subtle bg-void/85 p-3.5">
-                <p className="border-b hairline-subtle pb-2 text-xs font-semibold uppercase tracking-[0.12em] text-gold">
-                  {formatDayHeader(day.dateAr)}
-                </p>
-
-                {day.slots.length === 0 ? (
-                  <p className="py-6 text-center text-xs text-mist">Sin franjas</p>
-                ) : (
-                  <div className="mt-3 flex flex-col gap-2">
-                    {day.slots.map((slot) => {
-                      const canSelect = slot.status === "libre" || slot.status === "quedan_x";
-                      const isChosen = selectedSlot?.startUtc === slot.startUtc;
-                      const localTime = formatLocalTime(slot.startUtc, visitorTz);
-                      const badge =
-                        slot.status === "libre"
-                          ? "Libre"
-                          : slot.status === "quedan_x"
-                            ? slot.remaining === 1
-                              ? "Último cupo"
-                              : `Quedan ${slot.remaining}`
-                            : slot.status === "completo"
-                              ? "Completo"
-                              : "Cerrado";
-
-                      const dotClass =
-                        slot.status === "libre"
-                          ? "bg-emerald-400"
-                          : slot.status === "quedan_x"
-                            ? "bg-amber-400"
-                            : slot.status === "completo"
-                              ? "bg-crimson-bright"
-                              : "bg-white/25";
-
-                      return (
-                        <button
-                          key={slot.startUtc}
-                          type="button"
-                          disabled={!canSelect}
-                          onClick={() => {
-                            setSelectedSlot(slot);
-                            setSubmitError(null);
-                          }}
-                          className={`flex min-h-[58px] flex-col items-start justify-center border px-3 py-2 text-left transition-colors ${
-                            isChosen
-                              ? "border-crimson-bright bg-crimson/20 text-ivory"
-                              : canSelect
-                                ? "hairline-subtle bg-surface text-ivory hover:border-gold"
-                                : "border-white/5 bg-void/40 text-mist/60 opacity-60 cursor-not-allowed"
-                          }`}
-                        >
-                          <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold tabular-nums">
-                            <span>{localTime}</span>
-                            <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
-                          </span>
-                          <span className="text-[11px] text-mist tabular-nums">
-                            Juli {slot.startTimeAr} · {badge}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
+          <>
+            {data.days.every((d) => d.slots.length === 0) ? (
+              <div className="mt-6 flex flex-col items-start justify-between gap-4 border hairline-subtle bg-void/85 p-6 sm:flex-row sm:items-center">
+                <div>
+                  <p className="font-display text-xl text-ivory">
+                    No hay fechas liberadas esta semana
+                  </p>
+                  <p className="mt-1 text-xs text-mist">
+                    Juli va habilitando días puntuales según su agenda. Probá revisar la semana siguiente.
+                  </p>
+                </div>
+                {data.maxWeekStartAr && weekStart < data.maxWeekStartAr && (
+                  <button
+                    type="button"
+                    onClick={() => weekStart && setWeekStart(shiftDateStr(weekStart, 7))}
+                    className="inline-flex min-h-[42px] items-center gap-1.5 border hairline-gold bg-surface px-4 text-xs font-semibold uppercase tracking-[0.12em] text-gold hover:bg-elevated"
+                  >
+                    <span>Ver semana siguiente</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
                 )}
               </div>
-            ))}
-          </div>
+            ) : null}
+
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-7">
+              {data.days.map((day) => {
+                const dayZoneLabel =
+                  day.hostLocationLabel && day.hostLocationLabel !== data.hostLocationLabel
+                    ? day.hostLocationLabel
+                    : null;
+                return (
+                  <div key={day.dateAr} className="flex flex-col border hairline-subtle bg-void/85 p-3.5">
+                    <div className="flex items-center justify-between gap-1 border-b hairline-subtle pb-2">
+                      <p className="text-xs font-semibold uppercase tracking-[0.12em] text-gold">
+                        {formatDayHeader(day.dateAr)}
+                      </p>
+                      {dayZoneLabel && (
+                        <span className="border hairline-gold/60 bg-surface px-1.5 py-0.5 text-[10px] text-gold">
+                          {dayZoneLabel}
+                        </span>
+                      )}
+                    </div>
+
+                    {day.slots.length === 0 ? (
+                      <p className="py-6 text-center text-xs text-mist">Sin horarios</p>
+                    ) : (
+                      <div className="mt-3 flex flex-col gap-2">
+                        {day.slots.map((slot) => {
+                          const canSelect = slot.status === "libre" || slot.status === "quedan_x";
+                          const isChosen = selectedSlot?.startUtc === slot.startUtc;
+                          const localTime = formatLocalTime(slot.startUtc, visitorTz);
+                          const badge =
+                            slot.status === "libre"
+                              ? "Libre"
+                              : slot.status === "quedan_x"
+                                ? slot.remaining === 1
+                                  ? "Último cupo"
+                                  : `Quedan ${slot.remaining}`
+                                : slot.status === "completo"
+                                  ? "Completo"
+                                  : "Cerrado";
+
+                          const dotClass =
+                            slot.status === "libre"
+                              ? "bg-emerald-400"
+                              : slot.status === "quedan_x"
+                                ? "bg-amber-400"
+                                : slot.status === "completo"
+                                  ? "bg-crimson-bright"
+                                  : "bg-white/25";
+
+                          return (
+                            <button
+                              key={slot.startUtc}
+                              type="button"
+                              disabled={!canSelect}
+                              onClick={() => {
+                                setSelectedSlot(slot);
+                                setSubmitError(null);
+                              }}
+                              className={`flex min-h-[58px] flex-col items-start justify-center border px-3 py-2 text-left transition-colors ${
+                                isChosen
+                                  ? "border-crimson-bright bg-crimson/20 text-ivory"
+                                  : canSelect
+                                    ? "hairline-subtle bg-surface text-ivory hover:border-gold"
+                                    : "border-white/5 bg-void/40 text-mist/60 opacity-60 cursor-not-allowed"
+                              }`}
+                            >
+                              <span className="flex w-full items-center justify-between gap-2 text-sm font-semibold tabular-nums">
+                                <span>{localTime}</span>
+                                <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
+                              </span>
+                              <span className="text-[11px] text-mist tabular-nums">
+                                Juli {slot.startTimeAr} · {badge}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </>
         ) : null}
 
         {selectedSlot && activeType && !hold && (
@@ -427,7 +470,7 @@ export function BookingCalendar() {
                 </h3>
                 <p className="mt-2 text-sm text-mist">
                   Tu hora: <strong className="text-ivory">{formatLocalTime(selectedSlot.startUtc, visitorTz)}</strong>{" "}
-                  ({visitorTz}) · Hora de Juli ({data?.hostLocationLabel || "Argentina"}):{" "}
+                  ({visitorTz}) · Hora de Juli ({selectedSlot.hostLocationLabel || data?.hostLocationLabel || "Argentina"}):{" "}
                   <strong className="text-ivory">{selectedSlot.startTimeAr}</strong> · Duración:{" "}
                   <strong className="text-ivory">{activeType.durationMinutes} min</strong>
                 </p>

@@ -324,15 +324,22 @@ export async function createDateException(
     endTimeAr?: string | null;
     capacityOverride?: number | null;
     reason?: string | null;
+    hostTimezone?: string | null;
+    hostLocationLabel?: string | null;
   },
   nowIso = new Date().toISOString()
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.dateAr)) {
     return { ok: false, error: "Fecha inválida (YYYY-MM-DD)." };
   }
+  const hostTimezone = input.hostTimezone?.trim() || null;
+  if (hostTimezone && !isValidIanaTimeZone(hostTimezone)) {
+    return { ok: false, error: "Zona horaria IANA inválida." };
+  }
+  const hostLocationLabel = input.hostLocationLabel?.trim().slice(0, 80) || null;
   if (!input.isClosed) {
     if (!input.startTimeAr || !input.endTimeAr) {
-      return { ok: false, error: "Indicá horario de inicio y fin para excepción abierta." };
+      return { ok: false, error: "Indicá horario de inicio y fin para abrir esta fecha." };
     }
     try {
       if (parseTimeToMinutes(input.endTimeAr) <= parseTimeToMinutes(input.startTimeAr)) {
@@ -347,8 +354,8 @@ export async function createDateException(
   await db
     .prepare(
       `INSERT INTO date_exceptions
-       (id, session_type_id, date_ar, is_closed, start_time_ar, end_time_ar, capacity_override, reason, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, session_type_id, date_ar, is_closed, start_time_ar, end_time_ar, capacity_override, reason, host_timezone, host_location_label, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
@@ -359,6 +366,8 @@ export async function createDateException(
       input.isClosed ? null : input.endTimeAr ?? null,
       input.capacityOverride ?? null,
       input.reason?.trim().slice(0, 200) || null,
+      input.isClosed ? null : hostTimezone,
+      input.isClosed ? null : hostLocationLabel,
       nowIso
     )
     .run();

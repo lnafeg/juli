@@ -35,6 +35,7 @@ export function AccountPortal() {
 
   const [bookingId, setBookingId] = useState("");
   const [statusToken, setStatusToken] = useState("");
+  const [hasBookingParams, setHasBookingParams] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [loginEmail, setLoginEmail] = useState("");
   const [alias, setAlias] = useState("");
@@ -92,6 +93,7 @@ export function AccountPortal() {
     if (qBookingId || qToken) {
       if (qBookingId) setBookingId(qBookingId);
       if (qToken) setStatusToken(qToken);
+      if (qBookingId && qToken) setHasBookingParams(true);
       setAuthTab("post_payment");
     }
 
@@ -102,7 +104,7 @@ export function AccountPortal() {
           if (!res.ok || !json.ok) {
             setError(json.error || "El enlace de reclamación expiró o ya fue usado.");
           } else {
-            setMessage("Cuenta reclamada correctamente. Podés completar tu email o passkey.");
+            setMessage("Cuenta activada correctamente. Podés completar tu email o activar acceso rápido.");
             window.history.replaceState({}, "", "/mi-acceso/");
           }
         })
@@ -115,13 +117,13 @@ export function AccountPortal() {
         .then(async (res) => {
           const json = (await res.json()) as { ok?: boolean; error?: string };
           if (!res.ok || !json.ok) {
-            setError(json.error || "El enlace mágico expiró o ya fue usado.");
+            setError(json.error || "El enlace de acceso expiró o ya fue usado.");
           } else {
             setMessage("Acceso verificado correctamente.");
             window.history.replaceState({}, "", "/mi-acceso/");
           }
         })
-        .catch(() => setError("Error al validar el enlace mágico."))
+        .catch(() => setError("Error al validar el enlace de acceso."))
         .finally(() => loadSession());
     } else {
       loadSession();
@@ -151,7 +153,7 @@ export function AccountPortal() {
 
   const handlePasskeyLogin = async () => {
     if (!window.PublicKeyCredential) {
-      setError("Tu navegador no soporta passkeys. Usá el enlace mágico por email.");
+      setError("Tu navegador no soporta acceso con huella / Face ID. Usá el enlace por email.");
       return;
     }
     setBusy(true);
@@ -165,7 +167,7 @@ export function AccountPortal() {
       });
       const opts = (await optRes.json()) as { ok?: boolean; challenge?: string; rpId?: string };
       if (!optRes.ok || !opts.ok || !opts.challenge) {
-        setError("No se pudo iniciar sesión con passkey.");
+        setError("No se pudo iniciar sesión con huella / Face ID.");
         return;
       }
 
@@ -178,7 +180,7 @@ export function AccountPortal() {
         },
       })) as PublicKeyCredential | null;
       if (!cred) {
-        setError("Acceso con passkey cancelado.");
+        setError("Acceso con huella / Face ID cancelado.");
         return;
       }
 
@@ -198,13 +200,13 @@ export function AccountPortal() {
       });
       const verified = (await verRes.json()) as { ok?: boolean; error?: string };
       if (!verRes.ok || !verified.ok) {
-        setError(verified.error || "Passkey no reconocida.");
+        setError(verified.error || "No se reconoció este dispositivo.");
         return;
       }
-      setMessage("Sesión iniciada con passkey.");
+      setMessage("Sesión iniciada correctamente.");
       await loadSession();
     } catch {
-      setError("No se pudo autenticar con passkey en este dispositivo.");
+      setError("No se pudo autenticar con huella / Face ID en este dispositivo.");
     } finally {
       setBusy(false);
     }
@@ -230,7 +232,7 @@ export function AccountPortal() {
       });
       const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
       if (!res.ok || !json.ok) setError(json.error || "No se pudo crear la cuenta.");
-      else setMessage(json.message || "Enviamos tu enlace mágico de confirmación.");
+      else setMessage(json.message || "Revisá tu correo: te enviamos un enlace para confirmar tu cuenta.");
     } catch {
       setError("Error de red al crear tu cuenta.");
     } finally {
@@ -240,6 +242,12 @@ export function AccountPortal() {
 
   const handlePostPaymentMagic = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!bookingId.trim() || !statusToken.trim()) {
+      setError(
+        "Usá el enlace directo que aparece después de confirmar tu pago, o desplegá «Tengo un código manual de reserva» para completarlo."
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -259,10 +267,10 @@ export function AccountPortal() {
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace mágico.");
-      else setMessage("Enviamos tu enlace mágico de un solo uso (válido por 15 minutos).");
+      if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace de acceso.");
+      else setMessage("Revisá tu correo: te enviamos un enlace de un solo uso (válido por 15 minutos).");
     } catch {
-      setError("Error de red al solicitar el enlace mágico.");
+      setError("Error de red al solicitar el enlace de acceso.");
     } finally {
       setBusy(false);
     }
@@ -270,7 +278,7 @@ export function AccountPortal() {
 
   const handleRegisterPasskey = async (mode: "pre" | "post") => {
     if (!window.PublicKeyCredential) {
-      setError("Tu navegador no soporta passkeys. Usá el enlace mágico por email.");
+      setError("Tu navegador no soporta acceso con huella / Face ID. Usá el enlace por email.");
       return;
     }
     setBusy(true);
@@ -301,7 +309,7 @@ export function AccountPortal() {
         rpName?: string;
       };
       if (!optRes.ok || !opts.ok || !opts.challenge || !opts.userHandle) {
-        setError(opts.error || "No se pudo iniciar el registro con passkey.");
+        setError(opts.error || "No se pudo activar el acceso con huella / Face ID.");
         return;
       }
 
@@ -320,14 +328,14 @@ export function AccountPortal() {
         },
       })) as PublicKeyCredential | null;
       if (!credential) {
-        setError("Registro de passkey cancelado.");
+        setError("Activación cancelada.");
         return;
       }
 
       const resp = credential.response as AuthenticatorAttestationResponse;
       const spki = resp.getPublicKey?.();
       if (!spki) {
-        setError("El navegador no expuso la clave pública SPKI. Usá enlace mágico por email.");
+        setError("Tu navegador no admite este método. Usá el enlace por email.");
         return;
       }
 
@@ -355,13 +363,13 @@ export function AccountPortal() {
       });
       const verified = (await verifyRes.json()) as { ok?: boolean; error?: string };
       if (!verifyRes.ok || !verified.ok) {
-        setError(verified.error || "No se pudo completar el registro de passkey.");
+        setError(verified.error || "No se pudo activar el acceso con huella / Face ID.");
         return;
       }
-      setMessage("Passkey creada correctamente.");
+      setMessage("Acceso rápido activado correctamente.");
       await loadSession();
     } catch {
-      setError("No se pudo crear la passkey en este dispositivo.");
+      setError("No se pudo activar huella / Face ID en este dispositivo.");
     } finally {
       setBusy(false);
     }
@@ -482,6 +490,7 @@ export function AccountPortal() {
           onChangeBookingId={setBookingId}
           statusToken={statusToken}
           onChangeStatusToken={setStatusToken}
+          hasBookingParams={hasBookingParams}
           alias={alias}
           email={email}
           telegramHandle={telegramHandle}

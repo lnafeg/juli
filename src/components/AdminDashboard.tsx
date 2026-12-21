@@ -112,6 +112,10 @@ export function AdminDashboard() {
     }
   };
 
+  const pendingOutboxCount = data
+    ? data.outbox.filter((o) => o.status === "pending" || o.status === "failed").length
+    : 0;
+
   return (
     <main className="mx-auto max-w-7xl px-5 py-12 text-ivory sm:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4 border-b hairline-subtle pb-6">
@@ -124,14 +128,16 @@ export function AdminDashboard() {
         </div>
 
         {data && (
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleRetryOutbox}
-              className="inline-flex min-h-[42px] items-center border hairline-subtle px-4 text-xs text-mist hover:border-gold hover:text-ivory"
-            >
-              Reintentar notificaciones
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {pendingOutboxCount > 0 && (
+              <button
+                type="button"
+                onClick={handleRetryOutbox}
+                className="inline-flex min-h-[42px] items-center border border-crimson-bright/60 bg-crimson/15 px-4 text-xs font-medium text-ivory hover:bg-crimson/25"
+              >
+                Reintentar {pendingOutboxCount} aviso{pendingOutboxCount === 1 ? "" : "s"} pendiente{pendingOutboxCount === 1 ? "" : "s"}
+              </button>
+            )}
             <button
               type="button"
               onClick={loadOverview}
@@ -159,7 +165,7 @@ export function AdminDashboard() {
           <div className="mt-6 flex flex-wrap gap-2 border-b hairline-subtle pb-4">
             {(
               [
-                ["schedule", "Horario, cupos y viajes"],
+                ["schedule", "Agenda y zonas"],
                 ["bookings", "Reservas y revisión manual"],
                 ["clients", "Clientes manuales"],
                 ["sessions", "Tipos de sesión y Throne"],

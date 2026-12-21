@@ -94,6 +94,8 @@ export interface DateExceptionRecord {
   end_time_ar: string | null;
   capacity_override: number | null;
   reason: string | null;
+  host_timezone?: string | null;
+  host_location_label?: string | null;
   created_at: string;
 }
 
@@ -136,6 +138,8 @@ export interface PublicSlotDTO {
   capacity: number;
   remaining: number;
   status: SlotAvailabilityStatus;
+  hostTimezone?: string;
+  hostLocationLabel?: string | null;
 }
 
 export interface ThroneWebhookEnvelope {

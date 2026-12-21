@@ -2,19 +2,11 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowUpRight, Sparkles } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { FINAL_DECREE_COPY, LINKS, SITE_CONFIG } from "@/data/site";
 import { CrownMonogram } from "./CrownMonogram";
 
-interface FinalDecreeProps {
-  reducedMotion: boolean;
-  onToggleReducedMotion: () => void;
-}
-
-export function FinalDecree({
-  reducedMotion,
-  onToggleReducedMotion,
-}: FinalDecreeProps) {
+export function FinalDecree() {
   return (
     <>
       <section className="relative overflow-hidden border-t hairline-gold bg-surface velvet-backdrop py-16 sm:py-24">
@@ -75,17 +67,6 @@ export function FinalDecree({
               <Link href="/mi-acceso/" className="inline-flex min-h-[44px] items-center hover:text-ivory">
                 Entrar / Mi cuenta
               </Link>
-              <button
-                type="button"
-                onClick={onToggleReducedMotion}
-                aria-pressed={reducedMotion}
-                className="inline-flex min-h-[44px] items-center gap-2 border hairline-subtle px-3.5 py-2 text-xs text-mist transition-colors duration-200 hover:border-gold hover:text-ivory"
-              >
-                <Sparkles className="h-3.5 w-3.5 text-gold" strokeWidth={1.6} aria-hidden="true" />
-                <span>
-                  {reducedMotion ? "Activar animaciones" : "Reducir animaciones"}
-                </span>
-              </button>
             </nav>
           </div>
         </div>

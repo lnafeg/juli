@@ -36,6 +36,8 @@ export interface AdminException {
   end_time_ar: string | null;
   capacity_override: number | null;
   reason: string | null;
+  host_timezone?: string | null;
+  host_location_label?: string | null;
 }
 
 const DAY_NAMES = ["Domingo", "Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"];

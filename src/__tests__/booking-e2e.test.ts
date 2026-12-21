@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createDateException } from "../server/admin";
 import {
   createBookingHold,
   expireStaleHolds,
@@ -326,5 +327,47 @@ describe("Reservas, concurrencia, expiración, webhook Throne Ed25519 y outbox",
     });
     expect(blockedHold.ok).toBe(false);
     if (!blockedHold.ok) expect(blockedHold.statusCode).toBe(409);
+  });
+
+  it("permite liberar una fecha puntual con su propia zona horaria (incluso cruzando medianoche UTC)", async () => {
+    // Release Sunday 2027-01-10 in Europe/Madrid (UTC+1) at 00:30-01:30 Madrid
+    // which equals 2027-01-09T23:30:00.000Z (Saturday 20:30 in Argentina!)
+    const created = await createDateException(db, {
+      sessionTypeId: SESSION_TYPE_ID,
+      dateAr: "2027-01-10",
+      isClosed: false,
+      startTimeAr: "00:30",
+      endTimeAr: "01:30",
+      capacityOverride: 2,
+      hostTimezone: "Europe/Madrid",
+      hostLocationLabel: "España",
+      reason: "Fecha puntual en Europa",
+    });
+    expect(created.ok).toBe(true);
+
+    const avail = await getWeeklyAvailability(db, {
+      weekStartAr: TARGET_WEEK_START, // 2027-01-04..2027-01-10
+      sessionTypeId: SESSION_TYPE_ID,
+      nowIso: BASE_NOW_ISO,
+    });
+    const sunday = avail.days.find((d) => d.dateAr === "2027-01-10");
+    expect(sunday?.hostTimezone).toBe("Europe/Madrid");
+    expect(sunday?.hostLocationLabel).toBe("España");
+    expect(sunday?.slots[0]?.startUtc).toBe("2027-01-09T23:30:00.000Z");
+    expect(sunday?.slots[0]?.startTimeAr).toBe("00:30");
+    expect(sunday?.slots[0]?.capacity).toBe(2);
+
+    const held = await createBookingHold(db, {
+      sessionTypeId: SESSION_TYPE_ID,
+      slotStartUtc: "2027-01-09T23:30:00.000Z",
+      visitorTimezone: "Europe/Madrid",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(held.ok).toBe(true);
+    if (held.ok) {
+      expect(held.booking.slotDateAr).toBe("2027-01-10");
+      expect(held.booking.slotTimeAr).toBe("00:30");
+      expect(held.booking.hostLocationLabel).toBe("España");
+    }
   });
 });
