@@ -101,7 +101,23 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
     });
 
     expect(allCopy).toContain("[COMPLETAR POR JULI:");
-    expect(allCopy).not.toMatch(/REAL GODDESS/i);
+    // Frases reales verificadas en la bio de @JuliBr4tty en X (con contención: REAL GODDESS una sola vez)
+    expect(HERO_COPY.locationTag).toContain("SPOIL ME");
+    expect(HERO_COPY.subtitle).toContain("Princess is back");
+    const realGoddessMatches = allCopy.match(/REAL GODDESS/gi) ?? [];
+    expect(realGoddessMatches).toHaveLength(1);
+
+    // Bloqueo contra promesas no confirmadas, ubicaciones fijas transitorias y copy genérico antiguo
+    expect(allCopy).not.toMatch(/humillaci[oó]n financiera/i);
+    expect(allCopy).not.toMatch(/drenajes guiados/i);
+    expect(allCopy).not.toMatch(/adoraci[oó]n de pies/i);
+    expect(allCopy).not.toMatch(/cashmeets?/i);
+    expect(allCopy).not.toMatch(/confirma la cita cuando entra/i);
+    expect(allCopy).not.toMatch(/recoleta/i);
+    expect(allCopy).not.toMatch(/tareas gratis/i);
+    expect(allCopy).not.toMatch(/sesiones dobles/i);
+    expect(allCopy).not.toMatch(/devoci[oó]n/i);
+    expect(allCopy).not.toMatch(/solo selectos/i);
     expect(allCopy).not.toMatch(/DOSSIER\s*\d+/i);
     expect(allCopy).not.toMatch(/[\u{1F300}-\u{1FAFF}]/u);
   });

@@ -53,10 +53,10 @@ export default function TermsPage() {
         <section className="border hairline-subtle bg-surface p-6">
           <h2 className="text-base font-semibold text-ivory">3. Reservas, expiración y cuenta opcional</h2>
           <p className="mt-2">
-            Al elegir una franja en la agenda se bloquea un cupo por 15 minutos. Si no ingresa la
-            confirmación verificada de Throne con el código único antes del vencimiento, el cupo se
-            libera automáticamente. Crear una cuenta opcional antes de reservar no otorga acceso a
-            Juli ni prioridad hasta confirmar un pago.
+            Al elegir una franja en la agenda se bloquea un cupo por 15 minutos. Si no se confirma
+            el pago con el código único antes del vencimiento, el cupo se libera automáticamente.
+            Crear una cuenta opcional antes de reservar no otorga acceso a Juli ni prioridad hasta
+            confirmar un pago.
             {SHOW_PLACEHOLDERS ? ` ${TERMS_PENDING_CANCEL}` : ""}
           </p>
         </section>

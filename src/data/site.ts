@@ -52,10 +52,11 @@ export const SITE_CONFIG = {
   initialTributeEur: 30.85,
   initialTributeLabel: "30,85 €",
   initialTributeItemName: "In1tial",
+  signature: "REAL GODDESS",
   siteUrl: process.env.NEXT_PUBLIC_SITE_URL || "https://goddess-juli.pages.dev",
-  metaTitle: "Goddess Juli (@JuliBr4tty) | Findom Argentina y Agenda de Sesiones",
+  metaTitle: "Goddess Juli (@JuliBr4tty) | SPOIL ME — Tributes y Agenda",
   metaDescription:
-    "Findom argentina. Tributo inicial obligatorio In1tial (30,85 €) en Throne, reservas de videollamadas verificadas y coordinación privada.",
+    "Findom argentina. Tributo inicial obligatorio In1tial (30,85 €) en Throne, contacto posterior por Telegram con comprobante y disponibilidad liberada manualmente por Juli.",
   adultNotice: "Sitio exclusivo para mayores de 18 años.",
 } as const;
 
@@ -133,42 +134,47 @@ export const MEDIA = {
 } as const satisfies Record<string, MediaAsset>;
 
 export const HERO_COPY = {
-  locationTag: "Findom Argentina",
+  locationTag: "SPOIL ME — Argentina",
   title: SITE_CONFIG.brandName,
-  subtitle: "Tributá. Cumplí. No me hagas perder el tiempo.",
+  subtitle: "Princess is back. Tributá, cumplí y no me hagas perder el tiempo.",
   protocol:
-    "Tributo inicial obligatorio: artículo «In1tial» (30,85 €) en Throne para empezar a hablar. Si venís a agendar una sesión, elegí horario directamente en el calendario.",
+    "Tributo inicial obligatorio: artículo «In1tial» (30,85 €) en Throne para que te tenga en cuenta. Dejá un nombre distintivo al tributar; Juli decide si hay sesión, cuánto dura y cómo sigue la atención.",
   primaryCta: "Tributar In1tial (30,85 €)",
-  secondaryCta: "Reservar sesión en agenda",
+  secondaryCta: "Ver disponibilidad manual",
 } as const;
 
 export const RULES_COPY = {
   sectionTitle: "Cómo funciona antes de escribirme",
   lead:
-    "Acá no hay chamuyo ni atención gratis. Todo empieza por un pago real en Throne o una franja apartada en la agenda.",
+    "Acá no hay chamuyo ni atención gratis. Todo empieza por un tributo real en Throne y confirmación manual de Juli.",
   steps: [
     {
       title: "1. Pagá el tributo inicial «In1tial» (30,85 €) en Throne",
       detail:
-        "Es el piso mínimo para presentarte. Sin tributo confirmado no leo mensajes ni respondo consultas sueltas.",
+        "Es el piso mínimo para que te tenga en cuenta. Dejá un nombre distintivo al tributar para que pueda reconocerte; sin tributo previo no respondo mensajes.",
     },
     {
       title: "2. Recién ahí escribime por Telegram con comprobante",
       detail:
-        "Mandás captura del tributo en Throne, tu alias y qué buscás (custom, sesión o presencial). Si escribís antes de tributar, quedás ignorado.",
+        "Mandás captura del tributo en Throne, el nombre que dejaste y qué buscás. Trato con respeto, sin exigir ni quejarse: si escribís antes de tributar o faltás el respeto, puedo bloquearte.",
     },
     {
-      title: "3. Para sesiones en vivo, usá el calendario directo",
+      title: "3. Disponibilidad liberada manualmente por Juli",
       detail:
-        "Elegís horario en tu zona horaria, el sistema aparta el cupo 15 minutos con un código único y confirma la cita cuando entra tu regalo en Throne.",
+        "Si Juli abre fechas en la agenda, elegís horario y se aparta el cupo 15 minutos con un código único. Juli revisa y confirma manualmente el comprobante/pago y la cita; no garantiza duración fija ni resultado.",
     },
   ],
-  operationalTitle: "Condiciones operativas y límites",
+  operationalTitle: "Normas y condiciones operativas",
   operationalItems: [
     {
       label: "Tributo inicial mínimo",
       value:
-        "Artículo «In1tial» — 30,85 € en Throne (importe oficial; debajo se muestra el aproximado en tu moneda).",
+        "Artículo «In1tial» — 30,85 € en Throne (importe oficial; debajo se muestra el aproximado en tu moneda). Da acceso a que te tenga en cuenta; Juli decide si hay sesión, cuánto dura y si pide más tributos durante la atención.",
+    },
+    {
+      label: "Normas básicas de trato",
+      value:
+        "Dejá siempre un nombre distintivo al tributar en Throne para identificarte. Respeto obligatorio, sin exigir ni quejarse. Puedo bloquear ante incumplimiento; el desbloqueo es de pago.",
     },
     {
       label: "Tiempo de respuesta",
@@ -196,10 +202,10 @@ export const RULES_COPY = {
 export const SERVICES: readonly ServiceOption[] = [
   {
     id: "tributos",
-    title: "Tributo inicial y wishlist",
+    title: "Tributos y regalos en Throne",
     tag: "Paso 1 en Throne",
     description:
-      "La puerta de entrada. Enviás el artículo «In1tial» (30,85 €) o elegís un regalo de mi wishlist en Throne para habilitarte a escribirme.",
+      "La puerta de entrada. Enviás el artículo «In1tial» (30,85 €) o un regalo de mi wishlist en Throne dejando un nombre distintivo para que te reconozca.",
     operationalDetails: [
       { label: "Artículo oficial", value: "In1tial — 30,85 € (cobrado vía Throne)" },
       {
@@ -215,10 +221,10 @@ export const SERVICES: readonly ServiceOption[] = [
   },
   {
     id: "videollamadas",
-    title: "Videollamadas y sesiones online",
-    tag: "Reserva por agenda",
+    title: "Sesiones virtuales",
+    tag: "Chat, llamada o videollamada",
     description:
-      "Sesiones 1 a 1 en tiempo real: humillación financiera, drenajes guiados, tareas y control directo. Reservás franja horaria sin idas y vueltas.",
+      "Atención virtual por chat, llamada o videollamada únicamente cuando Juli libera disponibilidad o lo acuerda tras tu tributo. Sin duración fija ni precio garantizado antes de hablar; ella decide si hay sesión, cuánto dura y si pide tributos adicionales.",
     operationalDetails: [
       {
         label: "Duración y plataforma",
@@ -226,21 +232,21 @@ export const SERVICES: readonly ServiceOption[] = [
         isPlaceholder: true,
       },
       {
-        label: "Horarios habituales",
-        value: "Consultá las franjas abiertas en la agenda semanal (hora Argentina y tu zona local).",
+        label: "Disponibilidad",
+        value: "No hay horario fijo: consultá únicamente las fechas que Juli libere manualmente en la agenda.",
       },
     ],
     image: MEDIA.serviceVideocalls,
-    ctaLabel: "Elegir horario en el calendario",
+    ctaLabel: "Ver fechas en la agenda",
     ctaHref: "#reservas",
     ctaExternal: false,
   },
   {
     id: "customs",
-    title: "Customs a medida",
+    title: "Contenido, customs y tareas",
     tag: "Pedido post-tributo",
     description:
-      "Videos y sets hechos según tu pedido concreto. Nada reciclado de feeds públicos.",
+      "Contenido, videos o customs a pedido y tareas por Telegram o DM. Se evalúan únicamente después del tributo inicial y sin resultado garantizado.",
     operationalDetails: [
       {
         label: "Plazo de entrega",
@@ -254,16 +260,16 @@ export const SERVICES: readonly ServiceOption[] = [
       },
     ],
     image: MEDIA.serviceCustoms,
-    ctaLabel: "Ver pasos para pedir un custom",
+    ctaLabel: "Ver pasos para coordinar",
     ctaHref: "#canales",
     ctaExternal: false,
   },
   {
     id: "presenciales",
     title: "Sesiones presenciales",
-    tag: "Argentina con screening",
+    tag: "Solo cuando Juli las anuncia",
     description:
-      "Encuentros en persona únicamente para sumisos verificados: adoración de pies y botas, cashmeets o sesiones acordadas con antelación.",
+      "Encuentros presenciales únicamente cuando Juli anuncia disponibilidad puntual y con evaluación previa. No hay agenda presencial fija ni ubicación permanente publicada.",
     operationalDetails: [
       {
         label: "Ciudad y zona",
@@ -300,14 +306,14 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
       "No. Si llegás sin comprobante del tributo inicial «In1tial» (30,85 €) en Throne, el mensaje se ignora directamente.",
   },
   {
-    question: "¿Cómo funciona la reserva de una sesión en el calendario?",
+    question: "¿Cómo funciona la agenda de sesiones?",
     answer:
-      "Elegís una franja libre, el sitio te bloquea el lugar por 15 minutos y te da un código único (GJ-XXXXXXXX). Comprás el artículo exacto en Throne pegando ese código en el mensaje del regalo; al confirmarse el pago, la cita queda aprobada.",
+      "No hay horario fijo: solo se muestran las fechas que Juli libera manualmente. Si hay una franja disponible, el sitio aparta el lugar 15 minutos con un código único (GJ-XXXXXXXX); enviás el regalo correspondiente en Throne dejando ese código y Juli confirma manualmente el comprobante/pago y la cita.",
   },
   {
     question: "¿Qué pasa si me olvido de pegar el código en Throne?",
     answer:
-      "La compra nunca se confirma a ciegas por el importe. Pasa a revisión manual para que Juli la verifique y te confirme o rechace desde su panel.",
+      "La compra nunca se confirma a ciegas por el importe. Queda pendiente de revisión manual para que Juli la verifique y decida desde su panel.",
   },
   {
     question: "¿Necesito crear cuenta antes de pagar?",
@@ -341,9 +347,9 @@ export const CHANNELS: readonly ExternalChannel[] = [
     href: LINKS.telegram,
     stepTag: "Paso 2 — Solo post-tributo",
     description:
-      "Coordinación de customs, sesiones ya confirmadas y screening presencial. Atento a la doble j en @goddessjjuli.",
+      "Coordinación de contenido, customs, tareas y sesiones ya acordadas. Atento a la doble j en @goddessjjuli.",
     conditionNote:
-      "Requisito: enviar captura del tributo inicial «In1tial» (30,85 €) en tu primer mensaje.",
+      "Requisito: enviar captura del tributo inicial «In1tial» (30,85 €) y el nombre distintivo que dejaste en Throne.",
     ctaLabel: "Ir a Telegram (con comprobante)",
   },
   {

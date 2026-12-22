@@ -131,9 +131,9 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
       {hold.status === "confirmed" && (
         <div className="mt-6 space-y-4">
           <p className="text-sm leading-relaxed text-ivory">
-            Tu pago fue verificado por webhook y la sesión quedó confirmada. Ahora podés activar tu
-            acceso personal (huella / Face ID o enlace por email) para guardar tu alias, Telegram, zona horaria y
-            notas de límites.
+            Tu pago y la sesión quedaron confirmados. Ahora podés activar tu acceso personal (huella
+            / Face ID o enlace por email) para guardar tu alias, Telegram, zona horaria y notas de
+            límites.
           </p>
           <Link
             href={`/mi-acceso/?bookingId=${encodeURIComponent(hold.id)}&token=${encodeURIComponent(hold.statusToken)}`}

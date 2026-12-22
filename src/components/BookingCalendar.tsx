@@ -223,7 +223,7 @@ export function BookingCalendar() {
         <div className="flex flex-col justify-between gap-4 border-b hairline-subtle pb-8 lg:flex-row lg:items-end">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-gold">
-              Reservas con verificación automática en Throne
+              Agenda liberada manualmente por Juli
             </p>
             <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-ivory sm:text-5xl">
               Próximas fechas disponibles
