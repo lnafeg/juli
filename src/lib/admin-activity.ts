@@ -110,6 +110,18 @@ export function formatActivityEntry(entry: AuditLogInput): FormattedActivityItem
     case "host_settings_updated":
       summary = "Actualizó la configuración general de agenda y ubicación.";
       break;
+    case "automation_test_run": {
+      const ch =
+        d.channel === "telegram"
+          ? "Telegram"
+          : d.channel === "email"
+            ? "correo"
+            : "la automatización";
+      summary = d.ok
+        ? `Probó la conexión de ${ch} (funcionando correctamente).`
+        : `Probó la conexión de ${ch} (falló la verificación).`;
+      break;
+    }
     default:
       summary = "Realizó un cambio administrativo en el panel.";
       break;

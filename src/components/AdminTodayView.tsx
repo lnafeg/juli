@@ -4,6 +4,7 @@ import React, { useMemo } from "react";
 import type { AdminBooking } from "./AdminDashboard";
 import type { AdminException, AdminSessionType } from "./AdminScheduleTabs";
 import type { AdminHostSettings } from "./AdminTravelCard";
+import type { SetupStatusDTO } from "@/server/setup-status";
 import {
   BOOKING_STATUS_LABELS,
   formatDateTimeInZone,
@@ -22,8 +23,9 @@ interface AdminTodayViewProps {
   exceptions: AdminException[];
   bookings: AdminBooking[];
   notificationsConfigured: boolean;
+  setupStatus?: SetupStatusDTO;
   onBookingAction: (id: string, action: string) => Promise<void>;
-  onNavigate: (tab: "agenda" | "bookings" | "clients" | "sessions" | "access") => void;
+  onNavigate: (tab: "agenda" | "bookings" | "clients" | "sessions" | "setup" | "access") => void;
 }
 
 export function AdminTodayView({
@@ -32,6 +34,7 @@ export function AdminTodayView({
   exceptions,
   bookings,
   notificationsConfigured,
+  setupStatus,
   onBookingAction,
   onNavigate,
 }: AdminTodayViewProps) {
@@ -85,69 +88,28 @@ export function AdminTodayView({
   const hasReadySession = activeSessions.some((s) => isSessionReadyToPublish(s));
   const weeklyEnabled = Boolean(hostSettings.weeklyTemplatesEnabled);
 
-  const setupSection = (!hasReadySession || upcomingOpenDates.length === 0) && (
+  const setupSection = (
     <section
       aria-labelledby="setup-heading"
-      className="border-l-2 border-gold bg-surface/60 px-5 py-4"
+      className="flex flex-wrap items-center justify-between gap-4 border-l-2 border-gold bg-surface/60 px-5 py-4"
     >
-      <h3 id="setup-heading" className="font-display text-2xl text-ivory">
-        Puesta en marcha de tu agenda
-      </h3>
-      <ol className="mt-3 space-y-3 text-sm text-mist">
-        <li className="flex flex-wrap items-center justify-between gap-3">
-          <span>
-            1. Completá los datos reales de al menos una sesión{" "}
-            <strong className="text-ivory">
-              ({completedSessions.length > 0 ? "listo" : "pendiente"})
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => onNavigate("sessions")}
-            className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
-          >
-            Ir a Sesiones y tributo
-          </button>
-        </li>
-        <li className="flex flex-wrap items-center justify-between gap-3">
-          <span>
-            2. Activá esa sesión para que pueda publicarse{" "}
-            <strong className="text-ivory">
-              ({hasReadySession ? "listo" : "pendiente"})
-            </strong>
-          </span>
-          {!hasReadySession && (
-            <button
-              type="button"
-              onClick={() => onNavigate("sessions")}
-              className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
-            >
-              Revisar sesiones
-            </button>
-          )}
-        </li>
-        <li className="flex flex-wrap items-center justify-between gap-3">
-          <span>
-            3. Recién después liberá fechas concretas en tu calendario{" "}
-            <strong className="text-ivory">
-              (
-              {upcomingOpenDates.length === 0
-                ? "pendiente"
-                : upcomingOpenDates.length === 1
-                  ? "1 abierta"
-                  : `${upcomingOpenDates.length} abiertas`}
-              )
-            </strong>
-          </span>
-          <button
-            type="button"
-            onClick={() => onNavigate("agenda")}
-            className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
-          >
-            Abrir Agenda
-          </button>
-        </li>
-      </ol>
+      <div className="space-y-1">
+        <h3 id="setup-heading" className="font-display text-2xl text-ivory">
+          {setupStatus?.modeLabel || "Modo manual activo"}
+        </h3>
+        <p className="text-sm text-mist">
+          {setupStatus
+            ? `Puesta en marcha: ${setupStatus.readyCount} de ${setupStatus.totalCount} listas. Seguís pudiendo operar manualmente.`
+            : "Completá sesiones, activá una y liberá fechas. Seguís pudiendo operar manualmente."}
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={() => onNavigate("setup")}
+        className="min-h-[44px] border hairline-gold px-4 text-sm font-medium text-gold hover:bg-elevated"
+      >
+        Abrir Puesta en marcha
+      </button>
     </section>
   );
 

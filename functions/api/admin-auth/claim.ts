@@ -6,6 +6,7 @@ import {
   claimOwnerBootstrap,
   isValidOwnerBootstrapSecret,
 } from "../../../src/server/admin-bootstrap";
+import { processOutbox } from "../../../src/server/outbox";
 import {
   checkRateLimit,
   getClientIp,
@@ -69,6 +70,8 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   if (!res.ok) {
     return jsonResponse({ error: res.error }, res.status);
   }
+
+  context.waitUntil(processOutbox(context.env.DB, context.env));
 
   const response = jsonResponse({
     ok: true,

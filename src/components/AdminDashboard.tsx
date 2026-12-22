@@ -16,7 +16,9 @@ import {
 } from "./AdminManualClients";
 import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedule";
 import { AdminAccessPanel } from "./AdminAccessPanel";
+import { AdminSetupPanel } from "./AdminSetupPanel";
 import { AdminLoginGate } from "./AdminLoginGate";
+import type { SetupStatusDTO } from "@/server/setup-status";
 import {
   formatOutboxChannel,
   formatOutboxError,
@@ -48,6 +50,7 @@ interface AdminOverview {
     emailConfigured: boolean;
     anyConfigured: boolean;
   };
+  setupStatus?: SetupStatusDTO;
   hostSettings: AdminHostSettings;
   sessionTypes: AdminSessionType[];
   templates: AdminTemplate[];
@@ -65,7 +68,7 @@ interface AdminOverview {
   }>;
 }
 
-type AdminTabId = "today" | "agenda" | "bookings" | "clients" | "sessions" | "access";
+type AdminTabId = "today" | "agenda" | "bookings" | "clients" | "sessions" | "setup" | "access";
 
 export function AdminDashboard() {
   const [tab, setTab] = useState<AdminTabId>("today");
@@ -166,6 +169,7 @@ export function AdminDashboard() {
     { id: "bookings", label: "Reservas", count: reviewCount || undefined },
     { id: "clients", label: "Clientes", count: data?.clients?.length || undefined },
     { id: "sessions", label: "Sesiones y tributo", count: sessionsPendingCount || undefined },
+    { id: "setup", label: "Puesta en marcha" },
     { id: "access", label: "Accesos" },
   ];
 
@@ -336,6 +340,7 @@ export function AdminDashboard() {
                   exceptions={data.exceptions}
                   bookings={data.bookings}
                   notificationsConfigured={notificationsConfigured}
+                  setupStatus={data.setupStatus}
                   onBookingAction={handleBookingAction}
                   onNavigate={(next) => setTab(next)}
                 />
@@ -383,6 +388,15 @@ export function AdminDashboard() {
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}
                   onGoToAgenda={() => setTab("agenda")}
+                />
+              )}
+
+              {tab === "setup" && data.setupStatus && (
+                <AdminSetupPanel
+                  setupStatus={data.setupStatus}
+                  onNavigate={(next) => setTab(next)}
+                  onFeedback={setFeedback}
+                  onRefresh={loadOverview}
                 />
               )}
 

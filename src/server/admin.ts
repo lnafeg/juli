@@ -1,5 +1,6 @@
 import { randomId } from "./crypto";
 import { expireStaleHolds, readHostSettings } from "./bookings";
+import { computeSetupStatus } from "./setup-status";
 import { isValidIanaTimeZone, parseTimeToMinutes } from "./timezone";
 import type {
   AppEnv,
@@ -64,8 +65,15 @@ export async function getAdminOverview(
         .all(),
     ]);
 
+  const setupStatus = await computeSetupStatus(db, env, {
+    hostTimezone: hostSettings.hostTimezone,
+    sessionTypes: sessionTypes.results,
+    nowIso,
+  });
+
   return {
     notificationsConfig,
+    setupStatus,
     hostSettings,
     sessionTypes: sessionTypes.results,
     templates: templates.results,
