@@ -27,6 +27,7 @@ export interface CreateManualClientInput {
   paidAt: string;
   amountMinor: number;
   currency?: string;
+  paymentOrigin?: string;
   mode: "credit" | "appointment";
   note?: string;
   appointment?: {
@@ -62,6 +63,7 @@ export async function createManualClientWithPayment(
   const telegram = sanitizeTelegram(input.telegramHandle);
   const timezone = sanitizeShortText(input.timezone, 64) || "America/Argentina/Buenos_Aires";
   const limitsNotes = sanitizeShortText(input.limitsNotes, 600);
+  const paymentOrigin = sanitizeShortText(input.paymentOrigin, 80);
   const note = sanitizeShortText(input.note, 400);
   const currency = (input.currency || "EUR").trim().toUpperCase().slice(0, 8);
   const amountMinor = Math.round(Number(input.amountMinor));
@@ -165,8 +167,8 @@ export async function createManualClientWithPayment(
   await db
     .prepare(
       `INSERT INTO manual_payments
-       (id, user_id, booking_id, paid_at, amount_minor, currency, is_credit, note, created_by_admin, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       (id, user_id, booking_id, paid_at, amount_minor, currency, payment_origin, is_credit, note, created_by_admin, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       paymentId,
@@ -175,6 +177,7 @@ export async function createManualClientWithPayment(
       input.paidAt.trim(),
       amountMinor,
       currency,
+      paymentOrigin,
       input.mode === "credit" ? 1 : 0,
       note,
       input.adminEmail,
@@ -199,6 +202,7 @@ export async function createManualClientWithPayment(
       mode: input.mode,
       amountMinor,
       currency,
+      paymentOrigin,
       paidAt: input.paidAt.trim(),
     },
     nowIso,
@@ -312,7 +316,7 @@ export async function listManualClientsAndAudit(db: DbLike) {
       .all(),
     db
       .prepare(
-        `SELECT id, user_id, booking_id, paid_at, amount_minor, currency, is_credit, redeemed_at, note, created_by_admin, created_at
+        `SELECT id, user_id, booking_id, paid_at, amount_minor, currency, payment_origin, is_credit, redeemed_at, note, created_by_admin, created_at
          FROM manual_payments
          ORDER BY created_at DESC
          LIMIT 50`

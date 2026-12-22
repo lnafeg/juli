@@ -2,6 +2,7 @@ import { randomId } from "./crypto";
 import { expireStaleHolds, readHostSettings } from "./bookings";
 import { isValidIanaTimeZone, parseTimeToMinutes } from "./timezone";
 import type {
+  AppEnv,
   BookingRecord,
   BookingStatus,
   DateExceptionRecord,
@@ -9,6 +10,7 @@ import type {
   SessionTypeRecord,
   WeeklyTemplateRecord,
 } from "./types";
+import { isPlaceholderText, slugifySessionTitle } from "../lib/admin-labels";
 
 const ALLOWED_ADMIN_TRANSITIONS: Record<string, BookingStatus> = {
   approve: "confirmed",
@@ -18,8 +20,22 @@ const ALLOWED_ADMIN_TRANSITIONS: Record<string, BookingStatus> = {
   no_show: "no_show",
 };
 
-export async function getAdminOverview(db: DbLike, nowIso = new Date().toISOString()) {
+export async function getAdminOverview(
+  db: DbLike,
+  nowIsoOrEnv: string | Partial<AppEnv> = new Date().toISOString(),
+  maybeNowIso?: string
+) {
+  const env: Partial<AppEnv> = typeof nowIsoOrEnv === "object" && nowIsoOrEnv !== null ? nowIsoOrEnv : {};
+  const nowIso = typeof nowIsoOrEnv === "string" ? nowIsoOrEnv : maybeNowIso ?? new Date().toISOString();
   await expireStaleHolds(db, nowIso);
+
+  const telegramConfigured = Boolean(env.TELEGRAM_BOT_TOKEN?.trim() && env.TELEGRAM_ADMIN_CHAT_ID?.trim());
+  const emailConfigured = Boolean(env.RESEND_API_KEY?.trim() && env.RESEND_FROM_EMAIL?.trim());
+  const notificationsConfig = {
+    telegramConfigured,
+    emailConfigured,
+    anyConfigured: telegramConfigured || emailConfigured,
+  };
 
   const [hostSettings, sessionTypes, templates, exceptions, bookings, webhookEvents, outbox] =
     await Promise.all([
@@ -49,6 +65,7 @@ export async function getAdminOverview(db: DbLike, nowIso = new Date().toISOStri
     ]);
 
   return {
+    notificationsConfig,
     hostSettings,
     sessionTypes: sessionTypes.results,
     templates: templates.results,
@@ -82,41 +99,61 @@ export async function getAdminOverview(db: DbLike, nowIso = new Date().toISOStri
 export async function updateHostSettings(
   db: DbLike,
   input: {
-    hostTimezone: string;
-    hostLocationLabel: string;
+    hostTimezone?: string;
+    hostLocationLabel?: string;
     travelNotice?: string;
+    weeklyTemplatesEnabled?: boolean;
   },
   nowIso = new Date().toISOString()
 ): Promise<
-  | { ok: true; settings: { hostTimezone: string; hostLocationLabel: string; travelNotice: string } }
+  | {
+      ok: true;
+      settings: {
+        hostTimezone: string;
+        hostLocationLabel: string;
+        travelNotice: string;
+        weeklyTemplatesEnabled: boolean;
+      };
+    }
   | { ok: false; error: string }
 > {
-  const tz = input.hostTimezone?.trim();
+  const existing = await readHostSettings(db);
+  const tz = input.hostTimezone?.trim() || existing.hostTimezone;
   if (!isValidIanaTimeZone(tz)) {
     return { ok: false, error: "Zona horaria IANA inválida (ej. Europe/Madrid o America/Argentina/Buenos_Aires)." };
   }
-  const locationLabel = (input.hostLocationLabel || "").trim().slice(0, 80);
+  const locationLabel = (input.hostLocationLabel ?? existing.hostLocationLabel).trim().slice(0, 80);
   if (!locationLabel) {
     return { ok: false, error: "Indicá un nombre de ubicación (ej. Argentina o Madrid)." };
   }
-  const travelNotice = (input.travelNotice || "").trim().slice(0, 240);
+  const travelNotice = (input.travelNotice ?? existing.travelNotice).trim().slice(0, 240);
+  const weeklyTemplatesEnabled =
+    typeof input.weeklyTemplatesEnabled === "boolean"
+      ? input.weeklyTemplatesEnabled
+      : existing.weeklyTemplatesEnabled;
 
   await db
     .prepare(
-      `INSERT INTO host_settings (id, host_timezone, host_location_label, travel_notice, updated_at)
-       VALUES (1, ?, ?, ?, ?)
+      `INSERT INTO host_settings (id, host_timezone, host_location_label, travel_notice, weekly_templates_enabled, updated_at)
+       VALUES (1, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET
          host_timezone = excluded.host_timezone,
          host_location_label = excluded.host_location_label,
          travel_notice = excluded.travel_notice,
+         weekly_templates_enabled = excluded.weekly_templates_enabled,
          updated_at = excluded.updated_at`
     )
-    .bind(tz, locationLabel, travelNotice, nowIso)
+    .bind(tz, locationLabel, travelNotice, weeklyTemplatesEnabled ? 1 : 0, nowIso)
     .run();
 
   return {
     ok: true,
-    settings: { hostTimezone: tz, hostLocationLabel: locationLabel, travelNotice },
+    settings: {
+      hostTimezone: tz,
+      hostLocationLabel: locationLabel,
+      travelNotice,
+      weeklyTemplatesEnabled,
+    },
   };
 }
 
@@ -124,38 +161,53 @@ export async function upsertSessionType(
   db: DbLike,
   input: {
     id?: string;
-    slug: string;
+    slug?: string;
     title: string;
     description: string;
     durationMinutes: number;
     bufferMinutes: number;
     minNoticeHours: number;
     defaultCapacity?: number;
-    throneItemName: string;
-    throneItemUrl: string;
-    expectedAmountMinor: number;
-    expectedCurrency: string;
+    requireThroneTribute?: boolean;
+    throneItemName?: string;
+    throneItemUrl?: string;
+    expectedAmountMinor?: number;
+    expectedCurrency?: string;
     isActive?: boolean;
   },
   nowIso = new Date().toISOString()
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const title = input.title?.trim();
-  const slug = input.slug?.trim().toLowerCase().replace(/[^a-z0-9-]+/g, "-");
-  const itemName = input.throneItemName?.trim();
-  const itemUrl = input.throneItemUrl?.trim();
+  const rawSlug = input.slug?.trim() || (title ? slugifySessionTitle(title) : "");
+  const slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  const requireThrone = input.requireThroneTribute !== false;
+  const itemName = requireThrone
+    ? (input.throneItemName ?? "").trim()
+    : (input.throneItemName ?? "").trim() || title || "Sin tributo Throne";
+  const itemUrl = requireThrone
+    ? (input.throneItemUrl ?? "").trim()
+    : (input.throneItemUrl ?? "").trim() || "https://throne.com/goddessjuli";
   const currency = (input.expectedCurrency || "EUR").trim().toUpperCase();
 
-  if (!title || !slug || !itemName || !itemUrl.startsWith("https://")) {
-    return { ok: false, error: "Datos obligatorios faltantes o URL de Throne inválida." };
+  if (!title || !slug) {
+    return { ok: false, error: "Ingresá un nombre para la sesión." };
+  }
+  if (requireThrone && (!itemName || !itemUrl.startsWith("https://"))) {
+    return { ok: false, error: "Completá el nombre exacto y el enlace HTTPS del artículo en Throne." };
+  }
+  if (!requireThrone && itemUrl && !itemUrl.startsWith("https://")) {
+    return { ok: false, error: "El enlace de Throne debe empezar con https://." };
   }
   if (input.durationMinutes < 5 || input.durationMinutes > 480) {
     return { ok: false, error: "Duración debe estar entre 5 y 480 minutos." };
   }
   const capacity = Math.max(1, Math.min(50, Math.round(input.defaultCapacity ?? 1)));
-  const amountMinor = Math.round(input.expectedAmountMinor);
-  if (!Number.isFinite(amountMinor) || amountMinor <= 0) {
-    return { ok: false, error: "Precio esperado inválido." };
+  const rawAmountMinor = Math.round(Number(input.expectedAmountMinor ?? 0));
+  if (requireThrone && (!Number.isFinite(rawAmountMinor) || rawAmountMinor <= 0)) {
+    return { ok: false, error: "Indicá el importe del tributo mayor a 0." };
   }
+  // Table CHECK requires expected_amount_minor > 0; keep a harmless internal sentinel when Throne is disabled
+  const amountMinor = requireThrone ? rawAmountMinor : Math.max(100, Number.isFinite(rawAmountMinor) ? rawAmountMinor : 100);
 
   if (input.id) {
     const res = await db
@@ -163,7 +215,7 @@ export async function upsertSessionType(
         `UPDATE session_types
          SET slug = ?, title = ?, description = ?,
              duration_minutes = ?, buffer_minutes = ?, min_notice_hours = ?, default_capacity = ?,
-             throne_item_name = ?, throne_item_url = ?, expected_amount_minor = ?, expected_currency = ?,
+             require_throne_tribute = ?, throne_item_name = ?, throne_item_url = ?, expected_amount_minor = ?, expected_currency = ?,
              is_active = ?, updated_at = ?
          WHERE id = ?`
       )
@@ -175,6 +227,7 @@ export async function upsertSessionType(
         Math.max(0, Math.round(input.bufferMinutes ?? 15)),
         Math.max(0, Math.round(input.minNoticeHours ?? 2)),
         capacity,
+        requireThrone ? 1 : 0,
         itemName,
         itemUrl,
         amountMinor,
@@ -188,25 +241,36 @@ export async function upsertSessionType(
     return { ok: true, id: input.id };
   }
 
+  // Ensure slug uniqueness when auto-generated for new sessions
+  let finalSlug = slug;
+  const slugConflict = await db
+    .prepare("SELECT id FROM session_types WHERE slug = ?")
+    .bind(finalSlug)
+    .first<{ id: string }>();
+  if (slugConflict) {
+    finalSlug = `${slug}-${Date.now().toString(36).slice(-4)}`;
+  }
+
   const id = randomId("st");
   await db
     .prepare(
       `INSERT INTO session_types (
          id, slug, title, description,
          duration_minutes, buffer_minutes, min_notice_hours, default_capacity,
-         throne_item_name, throne_item_url, expected_amount_minor, expected_currency,
+         require_throne_tribute, throne_item_name, throne_item_url, expected_amount_minor, expected_currency,
          is_active, created_at, updated_at
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       id,
-      slug,
+      finalSlug,
       title,
       (input.description || "").trim(),
       Math.round(input.durationMinutes),
       Math.max(0, Math.round(input.bufferMinutes ?? 15)),
       Math.max(0, Math.round(input.minNoticeHours ?? 2)),
       capacity,
+      requireThrone ? 1 : 0,
       itemName,
       itemUrl,
       amountMinor,
@@ -347,6 +411,30 @@ export async function createDateException(
       }
     } catch {
       return { ok: false, error: "Formato horario inválido (HH:MM)." };
+    }
+    if (input.sessionTypeId) {
+      const st = await db
+        .prepare("SELECT title, description, is_active, require_throne_tribute, throne_item_name FROM session_types WHERE id = ?")
+        .bind(input.sessionTypeId)
+        .first<{
+          title: string;
+          description: string;
+          is_active: number;
+          require_throne_tribute?: number;
+          throne_item_name: string;
+        }>();
+      if (!st) {
+        return { ok: false, error: "Tipo de sesión no encontrado." };
+      }
+      if (st.is_active !== 1) {
+        return { ok: false, error: `No podés liberar fechas para «${st.title}» mientras esté pausada.` };
+      }
+      if (
+        isPlaceholderText(st.description) ||
+        (st.require_throne_tribute !== 0 && isPlaceholderText(st.throne_item_name))
+      ) {
+        return { ok: false, error: `Completá los datos reales de «${st.title}» antes de liberar fechas.` };
+      }
     }
   }
 

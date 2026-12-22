@@ -153,7 +153,8 @@ export function generateDaySlots(
   exceptions: DateExceptionRecord[],
   nowMs: number,
   hostTimeZone = DEFAULT_HOST_TIMEZONE,
-  hostLocationLabel: string | null = null
+  hostLocationLabel: string | null = null,
+  weeklyTemplatesEnabled = false
 ): GeneratedSlotCandidate[] {
   const dow = getDayOfWeekAr(dateLocal);
   const dayExceptions = exceptions.filter(
@@ -197,7 +198,7 @@ export function generateDaySlots(
         locationLabel: ex.host_location_label || hostLocationLabel,
       });
     }
-  } else {
+  } else if (weeklyTemplatesEnabled) {
     const matchingTemplates = templates.filter(
       (t) => t.session_type_id === sessionType.id && t.day_of_week === dow && t.is_active === 1
     );

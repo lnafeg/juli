@@ -87,6 +87,15 @@ describe("Cierre HTTP de Cloudflare Pages Functions (cabeceras, códigos y guard
   });
 
   it("ejecuta POST /api/bookings -> GET /api/bookings/:id -> POST /api/webhooks/throne extremo a extremo", async () => {
+    // Enable weekly templates explicitly (default is OFF after migration 0009)
+    await db
+      .prepare(
+        `INSERT INTO host_settings (id, host_timezone, host_location_label, travel_notice, weekly_templates_enabled, updated_at)
+         VALUES (1, 'America/Argentina/Buenos_Aires', 'Argentina', '', 1, '2027-01-04T12:00:00.000Z')
+         ON CONFLICT(id) DO UPDATE SET weekly_templates_enabled = 1`
+      )
+      .run();
+
     // 1. Discover an open slot from /api/availability
     const { ctx: availCtx } = makeContext(
       new Request("https://goddess-juli.pages.dev/api/availability?weekStart=2027-01-04"),

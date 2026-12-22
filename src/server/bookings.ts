@@ -115,8 +115,9 @@ export async function getWeeklyAvailability(
     .all<SessionTypeRecord>();
 
   // Safety guard: never expose placeholder Throne items in public booking calendar
+  // (sessions that explicitly disable Throne tribute requirement are allowed)
   const sessionTypes = sessionTypesRes.results.filter(
-    (st) => !isPlaceholderThroneItem(st.throne_item_name)
+    (st) => st.require_throne_tribute === 0 || !isPlaceholderThroneItem(st.throne_item_name)
   );
   const activeType =
     sessionTypes.find((st) => st.id === params.sessionTypeId || st.slug === params.sessionTypeId) ??
@@ -192,7 +193,8 @@ export async function getWeeklyAvailability(
       exceptionsRes.results,
       nowDate.getTime(),
       host.hostTimezone,
-      host.hostLocationLabel
+      host.hostLocationLabel,
+      host.weeklyTemplatesEnabled
     );
     const slots = candidates.map((cand) =>
       buildPublicSlotDTO(activeType, cand, occupiedMap.get(cand.startUtc) ?? 0)
@@ -313,7 +315,7 @@ export async function createBookingHold(
     return { ok: false, statusCode: 404, error: "Tipo de sesión no encontrado o inactivo." };
   }
 
-  if (isPlaceholderThroneItem(sessionType.throne_item_name)) {
+  if (sessionType.require_throne_tribute !== 0 && isPlaceholderThroneItem(sessionType.throne_item_name)) {
     return {
       ok: false,
       statusCode: 409,
@@ -348,7 +350,8 @@ export async function createBookingHold(
     exceptionsRes.results,
     nowMs,
     host.hostTimezone,
-    host.hostLocationLabel
+    host.hostLocationLabel,
+    host.weeklyTemplatesEnabled
   ).find((c) => c.startUtc === normalizedStartUtc);
 
   if (!candidate) {
@@ -360,7 +363,8 @@ export async function createBookingHold(
         exceptionsRes.results,
         nowMs,
         host.hostTimezone,
-        host.hostLocationLabel
+        host.hostLocationLabel,
+        host.weeklyTemplatesEnabled
       ).find((c) => c.startUtc === normalizedStartUtc);
       if (found) {
         candidate = found;

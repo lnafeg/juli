@@ -238,6 +238,13 @@ describe("Registro opcional sin privilegios, login, clientes manuales con audito
         "UPDATE session_types SET throne_item_name = 'In1tial', expected_amount_minor = 3085, expected_currency = 'EUR', is_active = 1 WHERE id = 'st_videocall_intro'"
       )
       .run();
+    await db
+      .prepare(
+        `INSERT INTO host_settings (id, host_timezone, host_location_label, travel_notice, weekly_templates_enabled, updated_at)
+         VALUES (1, 'America/Argentina/Buenos_Aires', 'Argentina', '', 1, '2027-01-04T12:00:00.000Z')
+         ON CONFLICT(id) DO UPDATE SET weekly_templates_enabled = 1`
+      )
+      .run();
 
     // 1. Create a manual client with a single-use credit
     const creditClient = await createManualClientWithPayment(db, webhookEnv, {

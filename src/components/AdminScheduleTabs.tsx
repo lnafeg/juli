@@ -11,6 +11,7 @@ export interface AdminSessionType {
   buffer_minutes: number;
   min_notice_hours: number;
   default_capacity: number;
+  require_throne_tribute?: number;
   throne_item_name: string;
   throne_item_url: string;
   expected_amount_minor: number;

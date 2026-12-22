@@ -18,7 +18,12 @@ export async function onRequestPatch(context: PagesFunctionContext): Promise<Res
     return jsonResponse({ error: "No autorizado.", reason: auth.reason }, 401);
   }
 
-  let body: { hostTimezone?: string; hostLocationLabel?: string; travelNotice?: string };
+  let body: {
+    hostTimezone?: string;
+    hostLocationLabel?: string;
+    travelNotice?: string;
+    weeklyTemplatesEnabled?: boolean;
+  };
   try {
     body = (await context.request.json()) as typeof body;
   } catch {
@@ -26,9 +31,11 @@ export async function onRequestPatch(context: PagesFunctionContext): Promise<Res
   }
 
   const res = await updateHostSettings(context.env.DB, {
-    hostTimezone: body.hostTimezone || "",
-    hostLocationLabel: body.hostLocationLabel || "",
+    hostTimezone: body.hostTimezone,
+    hostLocationLabel: body.hostLocationLabel,
     travelNotice: body.travelNotice,
+    weeklyTemplatesEnabled:
+      typeof body.weeklyTemplatesEnabled === "boolean" ? body.weeklyTemplatesEnabled : undefined,
   });
   if (!res.ok) return jsonResponse({ error: res.error }, 400);
   return jsonResponse({ ok: true, settings: res.settings });

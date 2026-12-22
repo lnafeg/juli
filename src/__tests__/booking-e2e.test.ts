@@ -28,9 +28,18 @@ describe("Reservas, concurrencia, expiración, webhook Throne Ed25519 y outbox",
 
     await db
       .prepare(
-        "UPDATE session_types SET throne_item_name = ?, expected_amount_minor = 3000, expected_currency = 'EUR', is_active = 1 WHERE id = ?"
+        "UPDATE session_types SET description = 'Videollamada privada de 30 minutos.', throne_item_name = ?, expected_amount_minor = 3000, expected_currency = 'EUR', is_active = 1 WHERE id = ?"
       )
       .bind(THRONE_ITEM_NAME, SESSION_TYPE_ID)
+      .run();
+    // Explicitly enable weekly templates for recurring-slot tests (default is OFF after 0009)
+    await db
+      .prepare(
+        `INSERT INTO host_settings (id, host_timezone, host_location_label, travel_notice, weekly_templates_enabled, updated_at)
+         VALUES (1, 'America/Argentina/Buenos_Aires', 'Argentina', '', 1, ?)
+         ON CONFLICT(id) DO UPDATE SET weekly_templates_enabled = 1`
+      )
+      .bind(BASE_NOW_ISO)
       .run();
 
     env = {

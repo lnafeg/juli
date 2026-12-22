@@ -1,9 +1,13 @@
 "use client";
 
-import React, { useState } from "react";
-import { Check, Copy, Link2, UserPlus } from "lucide-react";
+import React, { useMemo, useState } from "react";
+import { Check, Copy } from "lucide-react";
 import type { AdminSessionType } from "./AdminScheduleTabs";
 import { TimezoneSelect } from "./TimezoneSelect";
+import { AdminClientsList } from "./AdminClientsList";
+import { formatFriendlyTimezone } from "@/lib/timezone-label";
+import { formatMoney } from "@/lib/admin-labels";
+import { localDateTimeToUtc, parseTimeToMinutes } from "@/server/timezone";
 
 export interface AdminClientRow {
   id: string;
@@ -21,7 +25,9 @@ export interface AdminManualPaymentRow {
   paid_at: string;
   amount_minor: number;
   currency: string;
+  payment_origin?: string;
   is_credit: number;
+  redeemed_at?: string | null;
   note: string;
   created_by_admin: string;
   created_at: string;
@@ -38,19 +44,47 @@ export interface AdminAuditRow {
 }
 
 interface AdminManualClientsProps {
+  hostTimezone: string;
+  hostLocationLabel: string;
   sessionTypes: AdminSessionType[];
   clients: AdminClientRow[];
   manualPayments: AdminManualPaymentRow[];
-  auditLog: AdminAuditRow[];
   onFeedback: (msg: string) => void;
   onRefresh: () => Promise<void>;
 }
 
+function formatDualTimePreview(
+  dateLocal: string,
+  timeLocal: string,
+  hostTz: string,
+  clientTz: string
+): { hostLabel: string; clientLabel: string } | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(dateLocal) || !/^\d{2}:\d{2}$/.test(timeLocal)) return null;
+  try {
+    const startMin = parseTimeToMinutes(timeLocal);
+    const utc = localDateTimeToUtc(dateLocal, startMin, hostTz);
+    const fmt = (tz: string) =>
+      new Intl.DateTimeFormat("es-AR", {
+        weekday: "short",
+        day: "numeric",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+        timeZone: tz,
+      }).format(utc);
+    return { hostLabel: fmt(hostTz), clientLabel: fmt(clientTz) };
+  } catch {
+    return null;
+  }
+}
+
 export function AdminManualClients({
+  hostTimezone,
+  hostLocationLabel,
   sessionTypes,
   clients,
   manualPayments,
-  auditLog,
   onFeedback,
   onRefresh,
 }: AdminManualClientsProps) {
@@ -61,8 +95,10 @@ export function AdminManualClients({
   const [limitsNotes, setLimitsNotes] = useState("");
 
   const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
-  const [amountMajor, setAmountMajor] = useState("30.85");
+  const [amountMajor, setAmountMajor] = useState("");
   const [currency, setCurrency] = useState("EUR");
+  const [paymentOrigin, setPaymentOrigin] = useState("Transferencia");
+  const [customOrigin, setCustomOrigin] = useState("");
   const [mode, setMode] = useState<"credit" | "appointment">("credit");
   const [note, setNote] = useState("");
 
@@ -74,12 +110,31 @@ export function AdminManualClients({
   const [generatedClaimUrl, setGeneratedClaimUrl] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const selectedSession =
+    sessionTypes.find((s) => s.id === (sessionTypeId || sessionTypes[0]?.id)) ?? null;
+
+  const timePreview = useMemo(() => {
+    if (mode !== "appointment") return null;
+    return formatDualTimePreview(apptDate, apptTime, hostTimezone, timezone);
+  }, [mode, apptDate, apptTime, hostTimezone, timezone]);
+
+  const parsedAmountMinor = Math.round((Number(amountMajor.replace(",", ".")) || 0) * 100);
+
+  const effectiveOrigin = paymentOrigin === "Otro" ? customOrigin.trim() : paymentOrigin;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (parsedAmountMinor <= 0) {
+      onFeedback("Indicá el importe real que pagó el cliente.");
+      return;
+    }
+    if (!effectiveOrigin) {
+      onFeedback("Elegí o indicá el origen del pago.");
+      return;
+    }
     setBusy(true);
     setGeneratedClaimUrl(null);
     try {
-      const amountMinor = Math.round(Number(amountMajor.replace(",", ".")) * 100);
       const res = await fetch("/api/admin/clients", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -90,8 +145,9 @@ export function AdminManualClients({
           timezone,
           limitsNotes,
           paidAt,
-          amountMinor,
+          amountMinor: parsedAmountMinor,
           currency,
+          paymentOrigin: effectiveOrigin,
           mode,
           note,
           appointment:
@@ -117,8 +173,11 @@ export function AdminManualClients({
       setAlias("");
       setEmail("");
       setTelegramHandle("");
+      setAmountMajor("");
+      setPaymentOrigin("Transferencia");
+      setCustomOrigin("");
       setNote("");
-      onFeedback("Cliente manual y pago registrados con auditoría. Copiá el enlace de reclamación.");
+      onFeedback("Cliente registrado. Copiá el enlace de un solo uso para mandárselo.");
       await onRefresh();
     } finally {
       setBusy(false);
@@ -134,7 +193,7 @@ export function AdminManualClients({
     const json = (await res.json()) as { ok?: boolean; claimUrl?: string; error?: string };
     if (res.ok && json.ok && json.claimUrl) {
       setGeneratedClaimUrl(json.claimUrl);
-      onFeedback("Nuevo enlace de reclamación de un solo uso generado (72 h).");
+      onFeedback("Nuevo enlace de reclamación generado (válido 72 h, un solo uso).");
       await onRefresh();
     } else {
       onFeedback(json.error || "No se pudo generar el enlace.");
@@ -153,266 +212,304 @@ export function AdminManualClients({
   };
 
   return (
-    <div className="mt-6 space-y-8">
+    <div className="mt-8 space-y-8">
       {generatedClaimUrl && (
-        <div className="border hairline-gold bg-surface p-5">
-          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-gold">
-            Enlace de reclamación de un solo uso (válido 72 h)
+        <div role="status" className="border-l-2 border-gold bg-surface/80 px-5 py-4">
+          <p className="text-sm font-medium text-gold">
+            Enlace listo para compartir (válido 72 h, un solo uso)
           </p>
           <p className="mt-1 text-xs text-mist">
-            Mandale este enlace por Telegram al cliente para que reclame su ficha. Se invalida en
-            cuanto lo usa.
+            Cuando el cliente lo abra, entra directo a su cuenta y este enlace deja de servir.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <code className="break-all border hairline-subtle bg-void px-3 py-2 font-mono text-xs text-ivory">
+            <code className="max-w-full break-all border hairline-subtle bg-void px-3 py-2 font-mono text-xs text-ivory">
               {generatedClaimUrl}
             </code>
             <button
               type="button"
               onClick={copyClaim}
-              className="inline-flex min-h-[40px] items-center gap-1.5 border hairline-gold px-4 text-xs font-semibold text-gold hover:bg-elevated"
+              className="inline-flex min-h-[44px] items-center gap-2 border hairline-gold px-4 text-sm text-gold hover:bg-elevated"
             >
-              {copied ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              {copied ? (
+                <Check className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <Copy className="h-4 w-4" aria-hidden="true" />
+              )}
               <span>{copied ? "Copiado" : "Copiar enlace"}</span>
             </button>
           </div>
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+      <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+        {/* Formulario en dos preguntas */}
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 border hairline-gold bg-surface p-6 lg:col-span-6"
+          className="space-y-6 border-t hairline-gold pt-5 lg:col-span-6"
         >
-          <div className="flex items-center gap-2 text-gold">
-            <UserPlus className="h-5 w-5" />
-            <h2 className="font-display text-2xl text-ivory">
-              Alta manual de cliente (pago fuera del sistema)
+          <div>
+            <h2 className="font-display text-3xl text-ivory">
+              Anotar pago fuera del sistema
             </h2>
+            <p className="mt-1 text-sm text-mist">
+              Usá este flujo solo si el cliente ya te pagó por fuera de la web. Los campos con * son
+              obligatorios.
+            </p>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <label className="text-xs text-mist">
-              Alias *
-              <input
-                required
-                value={alias}
-                onChange={(e) => setAlias(e.target.value)}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="text-xs text-mist">
-              Telegram (opcional)
-              <input
-                placeholder="@usuario"
-                value={telegramHandle}
-                onChange={(e) => setTelegramHandle(e.target.value)}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="text-xs text-mist">
-              Email (opcional)
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="text-xs text-mist">
-              Zona horaria del cliente
-              <TimezoneSelect
-                value={timezone}
-                onChange={setTimezone}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-3 border-t hairline-subtle pt-4 sm:grid-cols-3">
-            <label className="text-xs text-mist">
-              Fecha de pago *
-              <input
-                required
-                type="date"
-                value={paidAt}
-                onChange={(e) => setPaidAt(e.target.value)}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="text-xs text-mist">
-              Importe *
-              <input
-                required
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={amountMajor}
-                onChange={(e) => setAmountMajor(e.target.value)}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="text-xs text-mist">
-              Moneda
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+          {/* Pregunta 1 */}
+          <fieldset className="space-y-3 border-b hairline-subtle pb-5">
+            <legend className="font-display text-2xl text-ivory">
+              1. Ya pagó fuera del sistema: ¿qué le dejás?
+            </legend>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <button
+                type="button"
+                aria-pressed={mode === "credit"}
+                onClick={() => setMode("credit")}
+                className={`min-h-[48px] border px-4 text-left text-sm ${
+                  mode === "credit"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
               >
-                <option value="EUR">EUR</option>
-                <option value="USD">USD</option>
-                <option value="ARS">ARS</option>
-                <option value="GBP">GBP</option>
-              </select>
-            </label>
-          </div>
+                <span className="block font-medium">Saldo para elegir fecha</span>
+                <span className="text-xs text-mist">Coordina horario más adelante</span>
+              </button>
+              <button
+                type="button"
+                aria-pressed={mode === "appointment"}
+                onClick={() => setMode("appointment")}
+                className={`min-h-[48px] border px-4 text-left text-sm ${
+                  mode === "appointment"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                <span className="block font-medium">Cita cerrada</span>
+                <span className="text-xs text-mist">Ya acordaron día y hora</span>
+              </button>
+            </div>
+          </fieldset>
 
-          <div className="flex flex-wrap gap-4 text-xs text-ivory">
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="manual_mode"
-                checked={mode === "credit"}
-                onChange={() => setMode("credit")}
-              />
-              Dejar como crédito disponible
-            </label>
-            <label className="flex items-center gap-2">
-              <input
-                type="radio"
-                name="manual_mode"
-                checked={mode === "appointment"}
-                onChange={() => setMode("appointment")}
-              />
-              Asignar a una cita concreta
-            </label>
-          </div>
+          {/* Pregunta 2 */}
+          <div className="space-y-4">
+            <h3 className="font-display text-2xl text-ivory">
+              2. Datos del cliente y del pago
+            </h3>
 
-          {mode === "appointment" && (
-            <div className="grid grid-cols-1 gap-3 border hairline-subtle bg-void/70 p-3 sm:grid-cols-3">
-              <label className="text-xs text-mist">
-                Sesión
-                <select
-                  value={sessionTypeId}
-                  onChange={(e) => setSessionTypeId(e.target.value)}
-                  className="mt-1 w-full min-h-[40px] border hairline-subtle bg-void px-2 text-xs text-ivory"
-                >
-                  {sessionTypes.map((st) => (
-                    <option key={st.id} value={st.id}>
-                      {st.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="text-xs text-mist">
-                Fecha cita
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <label className="block text-xs text-mist">
+                Alias *
                 <input
                   required
-                  type="date"
-                  value={apptDate}
-                  onChange={(e) => setApptDate(e.target.value)}
-                  className="mt-1 w-full min-h-[40px] border hairline-subtle bg-void px-2 text-xs text-ivory"
+                  value={alias}
+                  onChange={(e) => setAlias(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
                 />
               </label>
-              <label className="text-xs text-mist">
-                Hora (tu zona)
+              <label className="block text-xs text-mist">
+                Telegram (opcional)
                 <input
-                  required
-                  type="time"
-                  value={apptTime}
-                  onChange={(e) => setApptTime(e.target.value)}
-                  className="mt-1 w-full min-h-[40px] border hairline-subtle bg-void px-2 text-xs text-ivory"
+                  placeholder="@usuario"
+                  value={telegramHandle}
+                  onChange={(e) => setTelegramHandle(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory placeholder:text-mist/50"
+                />
+              </label>
+              <label className="block text-xs text-mist">
+                Correo (opcional)
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <label className="block text-xs text-mist">
+                Zona horaria del cliente
+                <TimezoneSelect
+                  value={timezone}
+                  onChange={setTimezone}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
                 />
               </label>
             </div>
-          )}
 
-          <label className="block text-xs text-mist">
-            Nota del pago (ej. comprobante Telegram / transferencia)
-            <input
-              value={note}
-              onChange={(e) => setNote(e.target.value)}
-              className="mt-1 w-full min-h-[42px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-            />
-          </label>
+            <div className="grid grid-cols-1 gap-3 border-t hairline-subtle pt-4 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <p className="text-xs text-mist">Origen del pago *</p>
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {["Transferencia", "Throne manual", "Bizum", "Efectivo", "Otro"].map((opt) => (
+                    <button
+                      key={opt}
+                      type="button"
+                      aria-pressed={paymentOrigin === opt}
+                      onClick={() => setPaymentOrigin(opt)}
+                      className={`min-h-[44px] border px-3 text-xs ${
+                        paymentOrigin === opt
+                          ? "border-gold bg-elevated font-medium text-ivory"
+                          : "hairline-subtle text-mist hover:text-ivory"
+                      }`}
+                    >
+                      {opt}
+                    </button>
+                  ))}
+                </div>
+                {paymentOrigin === "Otro" && (
+                  <input
+                    required
+                    aria-label="Especificar origen del pago"
+                    value={customOrigin}
+                    onChange={(e) => setCustomOrigin(e.target.value)}
+                    placeholder="Indicá por dónde pagó"
+                    className="mt-2 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory placeholder:text-mist/50"
+                  />
+                )}
+              </div>
+              <label className="block text-xs text-mist">
+                Fecha de pago *
+                <input
+                  required
+                  type="date"
+                  value={paidAt}
+                  onChange={(e) => setPaidAt(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <label className="block text-xs text-mist">
+                Importe real pagado * (referencia habitual: 30,85 €)
+                <input
+                  required
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  placeholder="Ej. 30.85"
+                  value={amountMajor}
+                  onChange={(e) => setAmountMajor(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory placeholder:text-mist/50"
+                />
+              </label>
+              <label className="block text-xs text-mist">
+                Moneda *
+                <select
+                  value={currency}
+                  onChange={(e) => setCurrency(e.target.value)}
+                  className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                >
+                  <option value="EUR">EUR (€)</option>
+                  <option value="USD">USD</option>
+                  <option value="ARS">ARS</option>
+                  <option value="GBP">GBP</option>
+                </select>
+              </label>
+            </div>
 
-          <label className="block text-xs text-mist">
-            Notas de límites (opcional)
-            <textarea
-              rows={2}
-              value={limitsNotes}
-              onChange={(e) => setLimitsNotes(e.target.value)}
-              className="mt-1 w-full border hairline-subtle bg-void p-2.5 text-sm text-ivory"
-            />
-          </label>
+            {mode === "appointment" && (
+              <div className="space-y-3 border-l-2 border-gold/50 pl-4 pt-1">
+                <p className="text-xs text-mist">
+                  La hora de la cita se carga en{" "}
+                  <strong className="text-ivory">tu zona ({hostLocationLabel})</strong>. Abajo te
+                  mostramos cómo la verá el cliente en la suya.
+                </p>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <label className="block text-xs text-mist">
+                    Sesión *
+                    <select
+                      value={sessionTypeId}
+                      onChange={(e) => setSessionTypeId(e.target.value)}
+                      className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-2 text-sm text-ivory"
+                    >
+                      {sessionTypes.map((st) => (
+                        <option key={st.id} value={st.id}>
+                          {st.title}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block text-xs text-mist">
+                    Fecha de la cita *
+                    <input
+                      required
+                      type="date"
+                      value={apptDate}
+                      onChange={(e) => setApptDate(e.target.value)}
+                      className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-2 text-sm text-ivory"
+                    />
+                  </label>
+                  <label className="block text-xs text-mist">
+                    Hora en tu zona *
+                    <input
+                      required
+                      type="time"
+                      value={apptTime}
+                      onChange={(e) => setApptTime(e.target.value)}
+                      className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-2 text-sm text-ivory"
+                    />
+                  </label>
+                </div>
+              </div>
+            )}
+
+            <label className="block text-xs text-mist">
+              Nota del pago (opcional)
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Ej. Comprobante recibido por Telegram"
+                className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory placeholder:text-mist/50"
+              />
+            </label>
+
+            <label className="block text-xs text-mist">
+              Notas de límites (opcional)
+              <textarea
+                rows={2}
+                value={limitsNotes}
+                onChange={(e) => setLimitsNotes(e.target.value)}
+                className="mt-1 w-full border hairline-subtle bg-void p-3 text-sm text-ivory"
+              />
+            </label>
+          </div>
+
+          {/* Resumen previo */}
+          <div className="space-y-1.5 border-l-2 border-gold bg-surface/60 px-4 py-3 text-sm">
+            <p className="text-xs text-gold">Resumen antes de guardar</p>
+            <p className="text-ivory">
+              <strong>{alias.trim() || "Cliente"}</strong> ·{" "}
+              {parsedAmountMinor > 0 ? formatMoney(parsedAmountMinor, currency) : "Importe pendiente"}
+              {effectiveOrigin ? ` por ${effectiveOrigin}` : ""} ·{" "}
+              {mode === "appointment" ? "Cita cerrada" : "Saldo disponible"}
+            </p>
+            {mode === "appointment" && timePreview && (
+              <p className="text-xs text-mist">
+                {selectedSession ? `${selectedSession.title} — ` : ""}
+                Tu hora ({hostLocationLabel}):{" "}
+                <strong className="text-ivory">{timePreview.hostLabel}</strong> · Hora del cliente
+                ({formatFriendlyTimezone(timezone)}):{" "}
+                <strong className="text-ivory">{timePreview.clientLabel}</strong>
+              </p>
+            )}
+            <p className="text-xs text-mist">
+              Al guardar se creará un enlace de un solo uso (caduca en 72 h) para que el cliente
+              reclame su ficha sin pedirle documentos ni datos bancarios.
+            </p>
+          </div>
 
           <button
             type="submit"
             disabled={busy}
-            className="min-h-[46px] bg-crimson px-5 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
+            className="min-h-[48px] w-full bg-crimson px-5 text-sm font-medium text-white hover:bg-[#dc1e63] disabled:opacity-60"
           >
-            {busy ? "Guardando..." : "Registrar cliente y generar enlace"}
+            {busy ? "Guardando…" : "Guardar cliente y crear enlace de acceso"}
           </button>
         </form>
 
-        <div className="space-y-6 lg:col-span-6">
-          <section className="border hairline-subtle bg-surface p-5">
-            <h3 className="font-display text-2xl text-ivory">Clientes registrados</h3>
-            {clients.length === 0 ? (
-              <p className="mt-3 text-xs text-mist">Todavía no hay clientes cargados.</p>
-            ) : (
-              <ul className="mt-3 divide-y divide-white/10 text-xs">
-                {clients.map((c) => {
-                  const pays = manualPayments.filter((p) => p.user_id === c.id);
-                  return (
-                    <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                      <div>
-                        <p className="text-sm font-semibold text-ivory">
-                          {c.alias}{" "}
-                          {c.telegram_handle && (
-                            <span className="font-mono text-xs text-gold">{c.telegram_handle}</span>
-                          )}
-                        </p>
-                        <p className="text-mist">
-                          {c.email || "Sin email"} · {pays.length} pago(s) manual(es)
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleRegenerateClaim(c.id)}
-                        className="inline-flex min-h-[36px] items-center gap-1.5 border hairline-gold px-3 text-[11px] font-semibold text-gold hover:bg-elevated"
-                      >
-                        <Link2 className="h-3.5 w-3.5" />
-                        <span>Enlace reclamo</span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
-          <section className="border hairline-subtle bg-surface p-5">
-            <h3 className="font-display text-2xl text-ivory">Auditoría (quién y cuándo)</h3>
-            {auditLog.length === 0 ? (
-              <p className="mt-3 text-xs text-mist">Sin movimientos registrados todavía.</p>
-            ) : (
-              <ul className="mt-3 max-h-64 divide-y divide-white/10 overflow-y-auto text-xs">
-                {auditLog.map((a) => (
-                  <li key={a.id} className="py-2.5">
-                    <p className="font-medium text-ivory">
-                      {a.action} · <span className="text-gold">{a.admin_email}</span>
-                    </p>
-                    <p className="text-mist">
-                      {a.created_at.replace("T", " ").slice(0, 19)} UTC · {a.target_type}:{" "}
-                      {a.target_id}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
-        </div>
+        <AdminClientsList
+          clients={clients}
+          manualPayments={manualPayments}
+          onRegenerateClaim={handleRegenerateClaim}
+        />
       </div>
     </div>
   );

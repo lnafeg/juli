@@ -13,12 +13,12 @@ export async function onRequestGet(context: PagesFunctionContext): Promise<Respo
   }
 
   const [overview, manualData] = await Promise.all([
-    getAdminOverview(context.env.DB),
+    getAdminOverview(context.env.DB, context.env),
     listManualClientsAndAudit(context.env.DB).catch(() => ({
       clients: [],
       manualPayments: [],
       auditLog: [],
     })),
   ]);
-  return jsonResponse({ ok: true, adminEmail: auth.email, ...overview, ...manualData });
+  return jsonResponse({ ok: true, adminEmail: auth.email, adminRole: auth.role, ...overview, ...manualData });
 }

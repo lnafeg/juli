@@ -54,6 +54,15 @@ describe("Cuentas post-pago (Magic Link + Passkey), Panel Admin (Cloudflare Acce
       )
       .bind(THRONE_ITEM_NAME, SESSION_TYPE_ID)
       .run();
+    // Explicitly enable weekly templates for recurring-slot tests (default is OFF after 0009)
+    await db
+      .prepare(
+        `INSERT INTO host_settings (id, host_timezone, host_location_label, travel_notice, weekly_templates_enabled, updated_at)
+         VALUES (1, 'America/Argentina/Buenos_Aires', 'Argentina', '', 1, ?)
+         ON CONFLICT(id) DO UPDATE SET weekly_templates_enabled = 1`
+      )
+      .bind(BASE_NOW_ISO)
+      .run();
 
     env = {
       DB: db,

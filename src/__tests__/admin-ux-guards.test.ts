@@ -1,0 +1,349 @@
+import fs from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { formatActivityEntry } from "../lib/admin-activity";
+import { createDateException, getAdminOverview, updateHostSettings, upsertSessionType } from "../server/admin";
+import { claimAdminInvitation, createAdminInvitation, revokeAdminTarget, type GoogleVerifier } from "../server/admin-auth";
+import { claimOwnerBootstrap } from "../server/admin-bootstrap";
+import { getWeeklyAvailability } from "../server/bookings";
+import { createManualClientWithPayment, listManualClientsAndAudit } from "../server/clients";
+import type { AppEnv } from "../server/types";
+import { TestD1Database } from "./d1-test-harness";
+
+const BASE_NOW_ISO = "2027-01-04T12:00:00.000Z";
+const TARGET_WEEK_START = "2027-01-04";
+
+describe("Correcciones UX y guardias de seguridad de /admin/", () => {
+  let db: TestD1Database;
+
+  beforeEach(() => {
+    db = new TestD1Database();
+  });
+
+  afterEach(() => {
+    db.close();
+  });
+
+  it("apaga por defecto los horarios fijos semanales semilla y solo los publica si Juli los enciende", async () => {
+    await db
+      .prepare(
+        "UPDATE session_types SET throne_item_name = 'In1tial', expected_amount_minor = 3085, is_active = 1 WHERE id = 'st_videocall_intro'"
+      )
+      .run();
+
+    const offAvail = await getWeeklyAvailability(db, {
+      weekStartAr: TARGET_WEEK_START,
+      sessionTypeId: "st_videocall_intro",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(offAvail.days.every((d) => d.slots.length === 0)).toBe(true);
+
+    const toggledOn = await updateHostSettings(db, { weeklyTemplatesEnabled: true }, BASE_NOW_ISO);
+    expect(toggledOn.ok).toBe(true);
+    if (toggledOn.ok) expect(toggledOn.settings.weeklyTemplatesEnabled).toBe(true);
+
+    const onAvail = await getWeeklyAvailability(db, {
+      weekStartAr: TARGET_WEEK_START,
+      sessionTypeId: "st_videocall_intro",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(onAvail.days.some((d) => d.slots.length > 0)).toBe(true);
+  });
+
+  it("permite crear sesiones sin slug manual ni tributo por Throne y alternar activa/pausada", async () => {
+    const created = await upsertSessionType(db, {
+      title: "Charla de bienvenida",
+      description: "Sesión introductoria breve por Telegram.",
+      durationMinutes: 20,
+      bufferMinutes: 10,
+      minNoticeHours: 2,
+      defaultCapacity: 1,
+      requireThroneTribute: false,
+      isActive: true,
+    });
+    expect(created.ok).toBe(true);
+    if (!created.ok) return;
+
+    const avail = await getWeeklyAvailability(db, {
+      weekStartAr: TARGET_WEEK_START,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(avail.sessionTypes.some((s) => s.id === created.id)).toBe(true);
+
+    const paused = await upsertSessionType(db, {
+      id: created.id,
+      title: "Charla de bienvenida",
+      description: "Sesión introductoria breve por Telegram.",
+      durationMinutes: 20,
+      bufferMinutes: 10,
+      minNoticeHours: 2,
+      defaultCapacity: 1,
+      requireThroneTribute: false,
+      isActive: false,
+    });
+    expect(paused.ok).toBe(true);
+
+    const row = await db
+      .prepare("SELECT is_active, slug, require_throne_tribute FROM session_types WHERE id = ?")
+      .bind(created.id)
+      .first<{ is_active: number; slug: string; require_throne_tribute: number }>();
+    expect(row?.is_active).toBe(0);
+    expect(row?.slug).toContain("charla-de-bienvenida");
+    expect(row?.require_throne_tribute).toBe(0);
+  });
+
+  it("impide revocar la cuenta propietaria o la propia cuenta desde /admin/", async () => {
+    const env: AppEnv = {
+      DB: db,
+      SITE_URL: "https://goddess-juli.pages.dev",
+      OWNER_BOOTSTRAP_SECRET: "BOOT-1111-2222-3333-4444-5555",
+    };
+
+    const googleMock: GoogleVerifier = async (idToken) => ({
+      ok: true,
+      identity:
+        idToken === "owner-tok"
+          ? { sub: "sub-owner", email: "owner@test.dev", emailVerified: true, name: "Owner" }
+          : { sub: "sub-admin", email: "juli@test.dev", emailVerified: true, name: "Juli" },
+    });
+
+    const owner = await claimOwnerBootstrap(db, env, {
+      secret: "BOOT-1111-2222-3333-4444-5555",
+      mode: "google",
+      idToken: "owner-tok",
+      nowIso: BASE_NOW_ISO,
+      googleVerifier: googleMock,
+    });
+    expect(owner.ok).toBe(true);
+    if (!owner.ok) return;
+
+    const inv = await createAdminInvitation(db, env, {
+      createdByEmail: "owner@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    const token = new URL(inv.inviteUrl).searchParams.get("token") || "";
+    const admin = await claimAdminInvitation(db, env, {
+      token,
+      mode: "google",
+      idToken: "admin-tok",
+      nowIso: BASE_NOW_ISO,
+      googleVerifier: googleMock,
+    });
+    expect(admin.ok).toBe(true);
+    if (!admin.ok) return;
+
+    const revokeOwner = await revokeAdminTarget(db, {
+      targetType: "account",
+      targetId: owner.adminId,
+      adminEmail: "owner@test.dev",
+    });
+    expect(revokeOwner.ok).toBe(false);
+    if (!revokeOwner.ok) expect(revokeOwner.statusCode).toBe(403);
+
+    const revokeSelf = await revokeAdminTarget(db, {
+      targetType: "account",
+      targetId: admin.adminId,
+      adminEmail: "juli@test.dev",
+    });
+    expect(revokeSelf.ok).toBe(false);
+    if (!revokeSelf.ok) expect(revokeSelf.statusCode).toBe(403);
+
+    const revokeOther = await revokeAdminTarget(db, {
+      targetType: "account",
+      targetId: admin.adminId,
+      adminEmail: "owner@test.dev",
+    });
+    expect(revokeOther.ok).toBe(true);
+  });
+
+  it("reporta honestamente si Telegram/correo están configurados, guarda origen del pago y formatea actividad humana", async () => {
+    const emptyOverview = await getAdminOverview(db, { DB: db }, BASE_NOW_ISO);
+    expect(emptyOverview.notificationsConfig).toEqual({
+      telegramConfigured: false,
+      emailConfigured: false,
+      anyConfigured: false,
+    });
+
+    const configuredOverview = await getAdminOverview(
+      db,
+      { DB: db, TELEGRAM_BOT_TOKEN: "tok", TELEGRAM_ADMIN_CHAT_ID: "123" },
+      BASE_NOW_ISO
+    );
+    expect(configuredOverview.notificationsConfig.telegramConfigured).toBe(true);
+    expect(configuredOverview.notificationsConfig.anyConfigured).toBe(true);
+
+    const created = await createManualClientWithPayment(
+      db,
+      { DB: db, SITE_URL: "https://goddess-juli.pages.dev" },
+      {
+        alias: "Lucas",
+        paidAt: "2027-01-04",
+        amountMinor: 3085,
+        currency: "EUR",
+        paymentOrigin: "Bizum",
+        mode: "credit",
+        adminEmail: "juli.real@example.com",
+        nowIso: BASE_NOW_ISO,
+      }
+    );
+    expect(created.ok).toBe(true);
+
+    const list = await listManualClientsAndAudit(db);
+    const payRow = list.manualPayments[0] as { payment_origin?: string };
+    expect(payRow.payment_origin).toBe("Bizum");
+
+    const sampleActivity = formatActivityEntry({
+      id: "aud_999999",
+      admin_email: "juli.real@example.com",
+      action: "manual_credit_created",
+      target_type: "user",
+      target_id: "usr_secret_123",
+      details_json: JSON.stringify({ amountMinor: 3085, currency: "EUR", paymentOrigin: "Bizum", mode: "credit" }),
+      created_at: BASE_NOW_ISO,
+    });
+    expect(sampleActivity.summary).toContain("30,85 €");
+    expect(sampleActivity.summary).toContain("Bizum");
+    expect(sampleActivity.summary).not.toContain("manual_credit_created");
+    expect(sampleActivity.summary).not.toContain("usr_secret_123");
+    expect(sampleActivity.actor).not.toContain("@");
+
+    // Verify UI keeps retry button gated behind notificationsConfigured
+    const dashboardSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminDashboard.tsx"),
+      "utf8"
+    );
+    expect(dashboardSrc).toContain("Avisos automáticos no configurados: revisá las reservas en este panel.");
+    expect(dashboardSrc).toContain("!notificationsConfigured");
+  });
+
+  it("bloquea liberar fechas en backend cuando la sesión está pausada o conserva texto de plantilla", async () => {
+    // st_videocall_intro starts with placeholder description/item
+    const blockedPlaceholder = await createDateException(db, {
+      sessionTypeId: "st_videocall_intro",
+      dateAr: "2027-01-10",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "21:00",
+    });
+    expect(blockedPlaceholder.ok).toBe(false);
+
+    // Real data but paused session -> still blocked
+    await db
+      .prepare(
+        `UPDATE session_types
+         SET description = 'Videollamada privada de 30 minutos.',
+             throne_item_name = 'In1tial',
+             is_active = 0
+         WHERE id = 'st_videocall_intro'`
+      )
+      .run();
+    const blockedPaused = await createDateException(db, {
+      sessionTypeId: "st_videocall_intro",
+      dateAr: "2027-01-10",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "21:00",
+    });
+    expect(blockedPaused.ok).toBe(false);
+
+    // Blocking a date is always allowed
+    const allowClose = await createDateException(db, {
+      sessionTypeId: null,
+      dateAr: "2027-01-10",
+      isClosed: true,
+      reason: "Día libre",
+    });
+    expect(allowClose.ok).toBe(true);
+
+    // Active + complete session -> allowed
+    await db
+      .prepare("UPDATE session_types SET is_active = 1 WHERE id = 'st_videocall_intro'")
+      .run();
+    const allowedOpen = await createDateException(db, {
+      sessionTypeId: "st_videocall_intro",
+      dateAr: "2027-01-11",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "21:00",
+    });
+    expect(allowedOpen.ok).toBe(true);
+  });
+
+  it("migración 0009 deja weekly_templates_enabled=0 sobre una fila host_settings preexistente", () => {
+    const legacyDb = new DatabaseSync(":memory:");
+    try {
+      const priorMigrations = [
+        "0001_init.sql",
+        "0002_seed_defaults.sql",
+        "0003_host_settings_and_guards.sql",
+        "0004_manual_clients_and_auth.sql",
+        "0005_payment_source_and_credit_guard.sql",
+        "0006_admin_invitations_and_auth.sql",
+        "0007_owner_bootstrap_guard.sql",
+        "0008_open_date_zones.sql",
+      ];
+      for (const file of priorMigrations) {
+        legacyDb.exec(fs.readFileSync(path.resolve(process.cwd(), "migrations", file), "utf8"));
+      }
+
+      // Simulate existing remote D1 state before 0009
+      legacyDb
+        .prepare(
+          `UPDATE host_settings
+           SET host_timezone = 'Europe/Madrid',
+               host_location_label = 'Madrid',
+               travel_notice = 'De viaje',
+               updated_at = '2026-12-21T10:00:00.000Z'
+           WHERE id = 1`
+        )
+        .run();
+      const before = legacyDb.prepare("SELECT * FROM host_settings WHERE id = 1").get() as Record<string, unknown>;
+      expect(before.id).toBe(1);
+      expect("weekly_templates_enabled" in before).toBe(false);
+
+      legacyDb
+        .prepare(
+          `INSERT INTO users (id, alias, email, timezone, limits_notes, created_at, updated_at)
+           VALUES ('usr_legacy', 'Cliente previo', NULL, 'Europe/Madrid', '', '2026-12-21T10:00:00.000Z', '2026-12-21T10:00:00.000Z')`
+        )
+        .run();
+      legacyDb
+        .prepare(
+          `INSERT INTO manual_payments (id, user_id, booking_id, paid_at, amount_minor, currency, is_credit, note, created_by_admin, created_at)
+           VALUES ('mp_legacy', 'usr_legacy', NULL, '2026-12-21', 3085, 'EUR', 1, 'Pago previo', 'owner@test.dev', '2026-12-21T10:00:00.000Z')`
+        )
+        .run();
+
+      // Apply 0009 on top of existing data
+      const m9 = fs.readFileSync(
+        path.resolve(process.cwd(), "migrations/0009_admin_ux_and_guards.sql"),
+        "utf8"
+      );
+      legacyDb.exec(m9);
+
+      const afterSettings = legacyDb
+        .prepare("SELECT id, host_timezone, host_location_label, travel_notice, weekly_templates_enabled FROM host_settings WHERE id = 1")
+        .get() as Record<string, unknown>;
+      expect(afterSettings).toEqual({
+        id: 1,
+        host_timezone: "Europe/Madrid",
+        host_location_label: "Madrid",
+        travel_notice: "De viaje",
+        weekly_templates_enabled: 0,
+      });
+
+      const afterSession = legacyDb
+        .prepare("SELECT require_throne_tribute FROM session_types WHERE id = 'st_videocall_intro'")
+        .get() as { require_throne_tribute: number };
+      expect(afterSession.require_throne_tribute).toBe(1);
+
+      const afterPayment = legacyDb
+        .prepare("SELECT payment_origin FROM manual_payments WHERE id = 'mp_legacy'")
+        .get() as { payment_origin: string };
+      expect(afterPayment.payment_origin).toBe("");
+    } finally {
+      legacyDb.close();
+    }
+  });
+});

@@ -53,6 +53,7 @@ export interface HostSettingsRecord {
   host_timezone: string;
   host_location_label: string;
   travel_notice: string;
+  weekly_templates_enabled?: number;
   updated_at: string;
 }
 
@@ -65,6 +66,7 @@ export interface SessionTypeRecord {
   buffer_minutes: number;
   min_notice_hours: number;
   default_capacity: number;
+  require_throne_tribute?: number;
   throne_item_name: string;
   throne_item_url: string;
   expected_amount_minor: number;

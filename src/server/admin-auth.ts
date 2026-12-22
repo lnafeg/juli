@@ -716,7 +716,7 @@ export async function revokeAdminTarget(
     adminEmail: string;
     nowIso?: string;
   }
-): Promise<{ ok: true }> {
+): Promise<{ ok: true } | { ok: false; statusCode: 403 | 404; error: string }> {
   const nowIso = input.nowIso ?? new Date().toISOString();
   if (input.targetType === "invitation") {
     await db
@@ -731,6 +731,21 @@ export async function revokeAdminTarget(
       nowIso,
     });
     return { ok: true };
+  }
+
+  const target = await db
+    .prepare("SELECT id, email, role FROM admin_accounts WHERE id = ?")
+    .bind(input.targetId)
+    .first<{ id: string; email: string; role: string }>();
+
+  if (!target) {
+    return { ok: false, statusCode: 404, error: "Cuenta no encontrada." };
+  }
+  if (target.role === "owner") {
+    return { ok: false, statusCode: 403, error: "No se puede revocar la cuenta propietaria." };
+  }
+  if (target.email.toLowerCase() === input.adminEmail.toLowerCase()) {
+    return { ok: false, statusCode: 403, error: "No podés revocar tu propia cuenta desde este panel." };
   }
 
   await db

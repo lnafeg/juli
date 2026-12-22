@@ -29,6 +29,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     paidAt?: string;
     amountMinor?: number;
     currency?: string;
+    paymentOrigin?: string;
     mode?: "credit" | "appointment";
     note?: string;
     appointment?: {
@@ -52,6 +53,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     paidAt: body.paidAt || "",
     amountMinor: Number(body.amountMinor ?? 0),
     currency: body.currency || "EUR",
+    paymentOrigin: body.paymentOrigin,
     mode: body.mode === "appointment" ? "appointment" : "credit",
     note: body.note,
     appointment: body.appointment,

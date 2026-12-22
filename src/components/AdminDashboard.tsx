@@ -1,14 +1,13 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { RefreshCw } from "lucide-react";
-import {
-  AdminScheduleTabs,
-  type AdminException,
-  type AdminSessionType,
-  type AdminTemplate,
-} from "./AdminScheduleTabs";
+import { CrownMonogram } from "./CrownMonogram";
+import { AdminTodayView } from "./AdminTodayView";
+import { AdminSessionsPanel } from "./AdminSessionsPanel";
+import { AdminBookingsTab } from "./AdminBookingsTab";
+import type { AdminException, AdminSessionType, AdminTemplate } from "./AdminScheduleTabs";
 import {
   AdminManualClients,
   type AdminAuditRow,
@@ -18,6 +17,11 @@ import {
 import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedule";
 import { AdminAccessPanel } from "./AdminAccessPanel";
 import { AdminLoginGate } from "./AdminLoginGate";
+import {
+  formatOutboxChannel,
+  formatOutboxError,
+  isPlaceholderText,
+} from "@/lib/admin-labels";
 
 export interface AdminBooking {
   id: string;
@@ -38,6 +42,12 @@ export interface AdminBooking {
 
 interface AdminOverview {
   adminEmail?: string;
+  adminRole?: string;
+  notificationsConfig?: {
+    telegramConfigured: boolean;
+    emailConfigured: boolean;
+    anyConfigured: boolean;
+  };
   hostSettings: AdminHostSettings;
   sessionTypes: AdminSessionType[];
   templates: AdminTemplate[];
@@ -55,14 +65,15 @@ interface AdminOverview {
   }>;
 }
 
+type AdminTabId = "today" | "agenda" | "bookings" | "clients" | "sessions" | "access";
+
 export function AdminDashboard() {
-  const [tab, setTab] = useState<"schedule" | "bookings" | "clients" | "sessions" | "access">(
-    "schedule"
-  );
+  const [tab, setTab] = useState<AdminTabId>("today");
   const [data, setData] = useState<AdminOverview | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const tabRefs = useRef<Partial<Record<AdminTabId, HTMLButtonElement | null>>>({});
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -79,7 +90,7 @@ export function AdminDashboard() {
       if (!res.ok) throw new Error("overview_failed");
       setData((await res.json()) as AdminOverview);
     } catch {
-      setAuthError("No se pudo conectar con /api/admin/overview.");
+      setAuthError("No se pudo conectar con el servidor. Intentá nuevamente en unos segundos.");
     } finally {
       setLoading(false);
     }
@@ -97,7 +108,14 @@ export function AdminDashboard() {
       body: JSON.stringify({ action }),
     });
     if (res.ok) {
-      setFeedback(`Reserva ${id} actualizada (${action}).`);
+      const labels: Record<string, string> = {
+        approve: "Reserva aprobada.",
+        reject: "Reserva rechazada.",
+        cancel: "Reserva cancelada.",
+        complete: "Sesión marcada como completada.",
+        no_show: "Reserva marcada como no se presentó.",
+      };
+      setFeedback(labels[action] || "Reserva actualizada.");
       await loadOverview();
     } else {
       setFeedback("No se pudo actualizar la reserva.");
@@ -107,200 +125,275 @@ export function AdminDashboard() {
   const handleRetryOutbox = async () => {
     const res = await fetch("/api/admin/outbox/retry", { method: "POST" });
     if (res.ok) {
-      setFeedback("Reintento de notificaciones ejecutado.");
+      setFeedback("Se volvió a intentar enviar los avisos pendientes.");
       await loadOverview();
+    } else {
+      setFeedback("No se pudo reintentar el envío de avisos.");
     }
   };
 
-  const pendingOutboxCount = data
-    ? data.outbox.filter((o) => o.status === "pending" || o.status === "failed").length
-    : 0;
+  const notificationsConfigured = Boolean(data?.notificationsConfig?.anyConfigured);
+  const pendingOutbox = useMemo(
+    () =>
+      data ? data.outbox.filter((o) => o.status === "pending" || o.status === "failed") : [],
+    [data]
+  );
+
+  const reviewCount = useMemo(
+    () =>
+      data
+        ? data.bookings.filter((b) => b.status === "manual_review" || b.status === "held").length
+        : 0,
+    [data]
+  );
+
+  const sessionsPendingCount = useMemo(
+    () =>
+      data
+        ? data.sessionTypes.filter(
+            (s) =>
+              s.is_active === 0 ||
+              isPlaceholderText(s.description) ||
+              (s.require_throne_tribute !== 0 && isPlaceholderText(s.throne_item_name))
+          ).length
+        : 0,
+    [data]
+  );
+
+  const tabs: Array<{ id: AdminTabId; label: string; count?: number }> = [
+    { id: "today", label: "Hoy" },
+    { id: "agenda", label: "Agenda" },
+    { id: "bookings", label: "Reservas", count: reviewCount || undefined },
+    { id: "clients", label: "Clientes", count: data?.clients?.length || undefined },
+    { id: "sessions", label: "Sesiones y tributo", count: sessionsPendingCount || undefined },
+    { id: "access", label: "Accesos" },
+  ];
+
+  const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
+    let nextIdx = -1;
+    if (e.key === "ArrowRight") nextIdx = (currentIdx + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") nextIdx = (currentIdx - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") nextIdx = 0;
+    else if (e.key === "End") nextIdx = tabs.length - 1;
+    else return;
+
+    e.preventDefault();
+    const nextTab = tabs[nextIdx].id;
+    setTab(nextTab);
+    tabRefs.current[nextTab]?.focus();
+  };
 
   return (
-    <main className="mx-auto max-w-7xl px-5 py-12 text-ivory sm:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b hairline-subtle pb-6">
-        <div>
-          <Link href="/" className="text-xs uppercase tracking-[0.16em] text-gold hover:underline">
-            ← Sitio público
-          </Link>
-          <h1 className="mt-2 font-display text-4xl font-medium">Panel de Juli</h1>
-          {data?.adminEmail && <p className="text-xs text-mist">Sesión: {data.adminEmail}</p>}
+    <main className="mx-auto max-w-6xl px-5 py-10 text-ivory sm:px-8">
+      <a
+        href="#admin-panel-content"
+        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:border focus:border-gold focus:bg-void focus:px-4 focus:py-2 focus:text-sm focus:text-gold"
+      >
+        Saltar al contenido principal
+      </a>
+
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b hairline-gold pb-6">
+        <div className="flex items-center gap-4">
+          <CrownMonogram className="h-10 w-10 shrink-0 text-gold" />
+          <div>
+            <Link
+              href="/"
+              className="text-xs text-gold underline-offset-4 hover:underline"
+            >
+              ← Sitio público
+            </Link>
+            <h1 className="font-display text-4xl font-medium leading-none text-ivory">
+              Panel de Juli
+            </h1>
+            {data?.adminEmail && (
+              <p className="mt-1 text-xs text-mist">Sesión iniciada: {data.adminEmail}</p>
+            )}
+          </div>
         </div>
 
         {data && (
-          <div className="flex flex-wrap items-center gap-2">
-            {pendingOutboxCount > 0 && (
-              <button
-                type="button"
-                onClick={handleRetryOutbox}
-                className="inline-flex min-h-[42px] items-center border border-crimson-bright/60 bg-crimson/15 px-4 text-xs font-medium text-ivory hover:bg-crimson/25"
-              >
-                Reintentar {pendingOutboxCount} aviso{pendingOutboxCount === 1 ? "" : "s"} pendiente{pendingOutboxCount === 1 ? "" : "s"}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={loadOverview}
-              className="inline-flex min-h-[42px] items-center gap-2 border hairline-gold px-4 text-xs text-gold hover:bg-elevated"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              <span>Actualizar</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={loadOverview}
+            className="inline-flex min-h-[44px] items-center gap-2 border hairline-gold px-4 text-sm text-gold hover:bg-elevated"
+          >
+            <RefreshCw className="h-4 w-4" aria-hidden="true" />
+            <span>Actualizar</span>
+          </button>
         )}
-      </div>
+      </header>
+
+      {/* Estado honesto de avisos automáticos */}
+      {data && (
+        <div className="mt-5 border-b hairline-subtle pb-4 text-sm">
+          {!notificationsConfigured ? (
+            <p className="text-mist">
+              Avisos automáticos no configurados: revisá las reservas en este panel.
+            </p>
+          ) : pendingOutbox.length > 0 ? (
+            <div className="space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-ivory">
+                  Hay {pendingOutbox.length} aviso(s) pendiente(s) de envío.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleRetryOutbox}
+                  className="min-h-[44px] border hairline-gold px-4 text-xs font-medium text-gold hover:bg-elevated"
+                >
+                  Reintentar envíos
+                </button>
+              </div>
+              <ul className="space-y-1 text-xs text-mist">
+                {pendingOutbox.slice(0, 3).map((item) => (
+                  <li key={item.id}>
+                    {formatOutboxChannel(item.channel)} — {formatOutboxError(item.last_error)}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <p className="text-mist">
+              Avisos automáticos activos
+              {data.notificationsConfig?.telegramConfigured ? " (Telegram)" : ""}
+              {data.notificationsConfig?.emailConfigured ? " (Correo)" : ""}.
+            </p>
+          )}
+        </div>
+      )}
 
       {feedback && (
-        <div role="status" className="mt-5 border hairline-gold bg-surface px-4 py-3 text-sm">
+        <div
+          role="status"
+          className="mt-5 border-l-2 border-gold bg-surface/80 px-4 py-3 text-sm text-ivory"
+        >
           {feedback}
         </div>
       )}
 
       {loading && !data ? (
-        <p className="mt-8 text-sm text-mist">Cargando panel...</p>
+        <p className="mt-8 text-sm text-mist">Cargando tu panel…</p>
       ) : authError ? (
         <AdminLoginGate authError={authError} onAuthenticated={loadOverview} />
       ) : data ? (
         <>
-          <div className="mt-6 flex flex-wrap gap-2 border-b hairline-subtle pb-4">
-            {(
-              [
-                ["schedule", "Agenda y zonas"],
-                ["bookings", "Reservas y revisión manual"],
-                ["clients", "Clientes manuales"],
-                ["sessions", "Tipos de sesión y Throne"],
-                ["access", "Accesos e invitaciones"],
-              ] as const
-            ).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`min-h-[42px] border px-4 text-xs font-semibold uppercase tracking-[0.12em] ${
-                  tab === key
-                    ? "border-gold bg-elevated text-ivory"
-                    : "hairline-subtle text-mist hover:text-ivory"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
+          <div
+            role="tablist"
+            aria-label="Secciones del panel"
+            className="mt-6 flex flex-wrap gap-1 border-b hairline-subtle"
+          >
+            {tabs.map((item, idx) => {
+              const selected = tab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  id={`tab-${item.id}`}
+                  ref={(el) => {
+                    tabRefs.current[item.id] = el;
+                  }}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  aria-controls={`panel-${item.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onKeyDown={(e) => handleTabKeyDown(e, idx)}
+                  onClick={() => setTab(item.id)}
+                  className={`inline-flex min-h-[44px] items-center gap-2 border-b-2 px-4 text-sm transition-colors ${
+                    selected
+                      ? "border-gold font-medium text-ivory"
+                      : "border-transparent text-mist hover:border-white/25 hover:text-ivory"
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.count !== undefined && (
+                    <span
+                      className={`text-xs tabular-nums ${
+                        selected ? "text-gold" : "text-mist"
+                      }`}
+                    >
+                      ({item.count})
+                    </span>
+                  )}
+                </button>
+              );
+            })}
           </div>
 
-          {tab === "schedule" && (
-            <AdminVisualSchedule
-              hostSettings={data.hostSettings}
-              sessionTypes={data.sessionTypes}
-              templates={data.templates}
-              exceptions={data.exceptions}
-              bookings={data.bookings}
-              onBookingAction={handleBookingAction}
-              onFeedback={setFeedback}
-              onRefresh={loadOverview}
-            />
-          )}
-
-          {tab === "bookings" && (
-            <section className="mt-6 space-y-4">
-              {data.bookings.length === 0 ? (
-                <p className="text-sm text-mist">No hay reservas registradas todavía.</p>
-              ) : (
-                data.bookings.map((b) => (
-                  <article
-                    key={b.id}
-                    className="flex flex-col justify-between gap-4 border hairline-subtle bg-surface p-5 md:flex-row md:items-center"
-                  >
-                    <div className="space-y-1 text-sm">
-                      <p className="font-semibold text-ivory">
-                        {b.slotDateAr} · {b.expectedItemName}{" "}
-                        <span className="ml-2 border hairline-gold px-2 py-0.5 text-xs uppercase text-gold">
-                          {b.status}
-                        </span>
-                        {b.paymentSource && (
-                          <span className="ml-2 border hairline-subtle px-2 py-0.5 text-[11px] text-mist">
-                            {b.paymentSource === "manual_admin" ? "Pago manual (Juli)" : "Webhook Throne"}
-                          </span>
-                        )}
-                      </p>
-                      <p className="text-xs text-mist">
-                        ID: {b.id} · Esperado: {(b.expectedAmountMinor / 100).toFixed(2)}{" "}
-                        {b.expectedCurrency}
-                        {b.throneGifterUsername ? ` · Gifter: ${b.throneGifterUsername}` : ""}
-                      </p>
-                      {b.manualReviewReason && (
-                        <p className="text-xs text-crimson-bright">
-                          Revisión manual: {b.manualReviewReason}
-                        </p>
-                      )}
-                    </div>
-
-                    <div className="flex flex-wrap gap-2">
-                      {(b.status === "manual_review" || b.status === "held") && (
-                        <button
-                          type="button"
-                          onClick={() => handleBookingAction(b.id, "approve")}
-                          className="min-h-[40px] bg-crimson px-3.5 text-xs font-semibold text-white"
-                        >
-                          Aprobar
-                        </button>
-                      )}
-                      {b.status !== "cancelled" && b.status !== "completed" && (
-                        <button
-                          type="button"
-                          onClick={() => handleBookingAction(b.id, "reject")}
-                          className="min-h-[40px] border hairline-subtle px-3.5 text-xs text-mist hover:text-ivory"
-                        >
-                          Rechazar
-                        </button>
-                      )}
-                      {b.status === "confirmed" && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleBookingAction(b.id, "complete")}
-                            className="min-h-[40px] border hairline-gold px-3.5 text-xs text-gold"
-                          >
-                            Completada
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleBookingAction(b.id, "no_show")}
-                            className="min-h-[40px] border hairline-subtle px-3.5 text-xs text-mist"
-                          >
-                            No-show
-                          </button>
-                        </>
-                      )}
-                    </div>
-                  </article>
-                ))
+          <div
+            id="admin-panel-content"
+            className="focus:outline-none"
+            tabIndex={-1}
+          >
+            <div
+              id={`panel-${tab}`}
+              role="tabpanel"
+              aria-labelledby={`tab-${tab}`}
+            >
+              {tab === "today" && (
+                <AdminTodayView
+                  hostSettings={data.hostSettings}
+                  sessionTypes={data.sessionTypes}
+                  exceptions={data.exceptions}
+                  bookings={data.bookings}
+                  notificationsConfigured={notificationsConfigured}
+                  onBookingAction={handleBookingAction}
+                  onNavigate={(next) => setTab(next)}
+                />
               )}
-            </section>
-          )}
 
-          {tab === "clients" && (
-            <AdminManualClients
-              sessionTypes={data.sessionTypes}
-              clients={data.clients ?? []}
-              manualPayments={data.manualPayments ?? []}
-              auditLog={data.auditLog ?? []}
-              onFeedback={setFeedback}
-              onRefresh={loadOverview}
-            />
-          )}
+              {tab === "agenda" && (
+                <AdminVisualSchedule
+                  hostSettings={data.hostSettings}
+                  sessionTypes={data.sessionTypes}
+                  templates={data.templates}
+                  exceptions={data.exceptions}
+                  bookings={data.bookings}
+                  onBookingAction={handleBookingAction}
+                  onFeedback={setFeedback}
+                  onRefresh={loadOverview}
+                  onGoToSessions={() => setTab("sessions")}
+                />
+              )}
 
-          {tab === "sessions" && (
-            <AdminScheduleTabs
-              tab="sessions"
-              sessionTypes={data.sessionTypes}
-              templates={data.templates}
-              exceptions={data.exceptions}
-              onFeedback={setFeedback}
-              onRefresh={loadOverview}
-            />
-          )}
+              {tab === "bookings" && (
+                <AdminBookingsTab
+                  bookings={data.bookings}
+                  hostTimezone={data.hostSettings.hostTimezone}
+                  onBookingAction={handleBookingAction}
+                  onGoToClients={() => setTab("clients")}
+                />
+              )}
 
-          {tab === "access" && <AdminAccessPanel onFeedback={setFeedback} />}
+              {tab === "clients" && (
+                <AdminManualClients
+                  hostTimezone={data.hostSettings.hostTimezone}
+                  hostLocationLabel={data.hostSettings.hostLocationLabel}
+                  sessionTypes={data.sessionTypes}
+                  clients={data.clients ?? []}
+                  manualPayments={data.manualPayments ?? []}
+                  onFeedback={setFeedback}
+                  onRefresh={loadOverview}
+                />
+              )}
+
+              {tab === "sessions" && (
+                <AdminSessionsPanel
+                  sessionTypes={data.sessionTypes}
+                  onFeedback={setFeedback}
+                  onRefresh={loadOverview}
+                  onGoToAgenda={() => setTab("agenda")}
+                />
+              )}
+
+              {tab === "access" && (
+                <AdminAccessPanel
+                  currentAdminEmail={data.adminEmail}
+                  auditLog={data.auditLog ?? []}
+                  onFeedback={setFeedback}
+                />
+              )}
+            </div>
+          </div>
         </>
       ) : null}
     </main>

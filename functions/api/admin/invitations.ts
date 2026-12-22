@@ -14,7 +14,7 @@ export async function onRequestGet(context: PagesFunctionContext): Promise<Respo
     return jsonResponse({ error: "Solo el propietario puede gestionar invitaciones." }, 403);
   }
   const data = await listAdminInvitationsAndAccounts(context.env.DB);
-  return jsonResponse({ ok: true, currentRole: auth.role, ...data });
+  return jsonResponse({ ok: true, currentRole: auth.role, currentAdminEmail: auth.email, ...data });
 }
 
 export async function onRequestPost(context: PagesFunctionContext): Promise<Response> {

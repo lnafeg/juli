@@ -15,6 +15,7 @@ export async function readHostSettings(db: DbLike): Promise<{
   hostTimezone: string;
   hostLocationLabel: string;
   travelNotice: string;
+  weeklyTemplatesEnabled: boolean;
 }> {
   try {
     const row = await db
@@ -25,6 +26,7 @@ export async function readHostSettings(db: DbLike): Promise<{
         hostTimezone: row.host_timezone || DEFAULT_HOST_TIMEZONE,
         hostLocationLabel: row.host_location_label || "Argentina",
         travelNotice: row.travel_notice || "",
+        weeklyTemplatesEnabled: Number(row.weekly_templates_enabled ?? 0) === 1,
       };
     }
   } catch {
@@ -34,5 +36,6 @@ export async function readHostSettings(db: DbLike): Promise<{
     hostTimezone: DEFAULT_HOST_TIMEZONE,
     hostLocationLabel: "Argentina",
     travelNotice: "",
+    weeklyTemplatesEnabled: false,
   };
 }

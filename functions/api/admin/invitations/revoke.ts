@@ -24,10 +24,13 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     return jsonResponse({ error: "Datos inválidos." }, 400);
   }
 
-  await revokeAdminTarget(context.env.DB, {
+  const res = await revokeAdminTarget(context.env.DB, {
     targetType: body.targetType,
     targetId: body.targetId,
     adminEmail: auth.email,
   });
+  if (!res.ok) {
+    return jsonResponse({ error: res.error }, res.statusCode);
+  }
   return jsonResponse({ ok: true });
 }
