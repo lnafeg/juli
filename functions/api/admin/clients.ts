@@ -36,6 +36,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
       sessionTypeId: string;
       dateLocal: string;
       startTimeLocal: string;
+      timezone?: string;
     };
   };
   try {

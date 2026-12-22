@@ -11,7 +11,7 @@ import {
 } from "./account";
 import { readHostSettings } from "./host-settings";
 import { recordAdminAudit, redeemManualCreditToBooking } from "./manual-credits";
-import { localDateTimeToUtc, parseTimeToMinutes } from "./timezone";
+import { isValidIanaTimeZone, localDateTimeToUtc, parseTimeToMinutes } from "./timezone";
 import type { AppEnv, DbLike, SessionTypeRecord } from "./types";
 
 export { recordAdminAudit, redeemManualCreditToBooking };
@@ -34,6 +34,7 @@ export interface CreateManualClientInput {
     sessionTypeId: string;
     dateLocal: string;
     startTimeLocal: string;
+    timezone?: string;
   };
   adminEmail: string;
   nowIso?: string;
@@ -125,7 +126,22 @@ export async function createManualClientWithPayment(
     }
 
     const host = await readHostSettings(db);
-    const startDt = localDateTimeToUtc(appt.dateLocal, startMin, host.hostTimezone);
+    const dateZone = await db
+      .prepare(
+        `SELECT host_timezone FROM date_exceptions
+         WHERE date_ar = ? AND is_closed = 0 AND host_timezone IS NOT NULL
+         ORDER BY CASE WHEN session_type_id = ? THEN 0 ELSE 1 END
+         LIMIT 1`
+      )
+      .bind(appt.dateLocal, st.id)
+      .first<{ host_timezone: string }>();
+    const apptTimezone =
+      appt.timezone && isValidIanaTimeZone(appt.timezone)
+        ? appt.timezone
+        : dateZone?.host_timezone && isValidIanaTimeZone(dateZone.host_timezone)
+          ? dateZone.host_timezone
+          : host.hostTimezone;
+    const startDt = localDateTimeToUtc(appt.dateLocal, startMin, apptTimezone);
     const endDt = new Date(startDt.getTime() + st.duration_minutes * 60_000);
 
     bookingId = randomId("bk_man");

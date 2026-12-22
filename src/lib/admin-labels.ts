@@ -9,7 +9,7 @@ export const BOOKING_STATUS_LABELS: Record<string, string> = {
 };
 
 export const ADMIN_ROLE_LABELS: Record<string, string> = {
-  owner: "Propietaria: control total del panel, sesiones, Throne y permisos del equipo.",
+  owner: "Cuenta propietaria: control total del panel, sesiones, Throne y permisos del equipo.",
   admin: "Administradora: gestiona agenda, reservas, clientes y sesiones. No puede invitar ni revocar cuentas.",
 };
 
@@ -18,6 +18,40 @@ export function isPlaceholderText(value: string | null | undefined): boolean {
   const v = value.trim();
   if (!v) return true;
   return v.includes("[COMPLETAR POR JULI:") || v.toLowerCase().includes("placeholder");
+}
+
+/**
+ * Returns true only when URL points to a concrete Throne item (e.g. /item/...),
+ * not a bare profile link like https://throne.com/goddessjuli.
+ */
+export function isThroneProfileOnlyUrl(url: string | null | undefined): boolean {
+  if (!url) return true;
+  const clean = url.trim();
+  if (!clean.startsWith("https://")) return true;
+  try {
+    const parsed = new URL(clean);
+    const host = parsed.hostname.toLowerCase();
+    const parts = parsed.pathname.split("/").filter(Boolean);
+    if ((host === "throne.com" || host === "www.throne.com") && parts.length <= 1) {
+      return true;
+    }
+    return false;
+  } catch {
+    return true;
+  }
+}
+
+export function isSessionReadyToPublish(st: {
+  description?: string | null;
+  require_throne_tribute?: number;
+  throne_item_name?: string | null;
+  throne_item_url?: string | null;
+}): boolean {
+  if (isPlaceholderText(st.description)) return false;
+  if (st.require_throne_tribute === 0) return true;
+  if (isPlaceholderText(st.throne_item_name)) return false;
+  if (isThroneProfileOnlyUrl(st.throne_item_url)) return false;
+  return true;
 }
 
 export function slugifySessionTitle(title: string): string {

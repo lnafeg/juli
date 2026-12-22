@@ -234,6 +234,7 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
         `UPDATE session_types
          SET description = 'Videollamada privada de 30 minutos.',
              throne_item_name = 'In1tial',
+             throne_item_url = 'https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6',
              is_active = 0
          WHERE id = 'st_videocall_intro'`
       )
@@ -345,5 +346,76 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
     } finally {
       legacyDb.close();
     }
+  });
+
+  it("preserva slug al renombrar una sesión, rechaza activar enlace de solo perfil y respeta la zona elegida en cita cerrada", async () => {
+    // 1. Bare Throne profile URL cannot be activated
+    const bareProfile = await upsertSessionType(db, {
+      title: "Videollamada real",
+      description: "Sesión individual de 30 minutos por Telegram.",
+      durationMinutes: 30,
+      bufferMinutes: 15,
+      minNoticeHours: 2,
+      defaultCapacity: 1,
+      requireThroneTribute: true,
+      throneItemName: "In1tial",
+      throneItemUrl: "https://throne.com/goddessjuli",
+      expectedAmountMinor: 3085,
+      expectedCurrency: "EUR",
+      isActive: true,
+    });
+    expect(bareProfile.ok).toBe(false);
+
+    // 2. Rename existing session without passing slug -> preserves original slug
+    const renamed = await upsertSessionType(db, {
+      id: "st_videocall_intro",
+      title: "Videollamada Exclusiva Renombrada",
+      description: "Sesión individual de 30 minutos por Telegram.",
+      durationMinutes: 30,
+      bufferMinutes: 15,
+      minNoticeHours: 2,
+      defaultCapacity: 1,
+      requireThroneTribute: true,
+      throneItemName: "In1tial",
+      throneItemUrl: "https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6",
+      expectedAmountMinor: 3085,
+      expectedCurrency: "EUR",
+      isActive: true,
+    });
+    expect(renamed.ok).toBe(true);
+    const updatedRow = await db
+      .prepare("SELECT slug, title FROM session_types WHERE id = 'st_videocall_intro'")
+      .first<{ slug: string; title: string }>();
+    expect(updatedRow?.slug).toBe("videollamada-1a1");
+    expect(updatedRow?.title).toBe("Videollamada Exclusiva Renombrada");
+
+    // 3. Manual appointment respects chosen Europe/Madrid timezone (18:00 CET = 17:00 UTC in January)
+    const manual = await createManualClientWithPayment(
+      db,
+      { DB: db, SITE_URL: "https://dev.goddess-juli.pages.dev" },
+      {
+        alias: "CitaMadrid",
+        paidAt: "2027-01-04",
+        amountMinor: 3085,
+        currency: "EUR",
+        paymentOrigin: "Transferencia",
+        mode: "appointment",
+        appointment: {
+          sessionTypeId: "st_videocall_intro",
+          dateLocal: "2027-01-10",
+          startTimeLocal: "18:00",
+          timezone: "Europe/Madrid",
+        },
+        adminEmail: "owner@test.dev",
+        nowIso: BASE_NOW_ISO,
+      }
+    );
+    expect(manual.ok).toBe(true);
+    if (!manual.ok || !manual.bookingId) return;
+    const bookingRow = await db
+      .prepare("SELECT slot_start_utc FROM bookings WHERE id = ?")
+      .bind(manual.bookingId)
+      .first<{ slot_start_utc: string }>();
+    expect(bookingRow?.slot_start_utc).toBe("2027-01-10T17:00:00.000Z");
   });
 });

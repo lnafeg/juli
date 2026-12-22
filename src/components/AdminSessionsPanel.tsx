@@ -2,7 +2,12 @@
 
 import React, { useState } from "react";
 import type { AdminSessionType } from "./AdminScheduleTabs";
-import { formatMoney, isPlaceholderText } from "@/lib/admin-labels";
+import {
+  formatMoney,
+  isPlaceholderText,
+  isSessionReadyToPublish,
+  isThroneProfileOnlyUrl,
+} from "@/lib/admin-labels";
 
 interface AdminSessionsPanelProps {
   sessionTypes: AdminSessionType[];
@@ -13,6 +18,7 @@ interface AdminSessionsPanelProps {
 
 interface SessionFormState {
   id?: string;
+  slug?: string;
   title: string;
   description: string;
   durationMinutes: number;
@@ -33,8 +39,8 @@ const EMPTY_FORM: SessionFormState = {
   durationMinutes: 30,
   requireThroneTribute: true,
   throneItemName: "",
-  throneItemUrl: "https://throne.com/goddessjuli",
-  expectedAmount: "30.85",
+  throneItemUrl: "",
+  expectedAmount: "",
   expectedCurrency: "EUR",
   bufferMinutes: 15,
   minNoticeHours: 2,
@@ -55,12 +61,13 @@ export function AdminSessionsPanel({
   const loadForEdit = (st: AdminSessionType) => {
     setForm({
       id: st.id,
+      slug: st.slug,
       title: st.title,
       description: isPlaceholderText(st.description) ? "" : st.description,
       durationMinutes: st.duration_minutes,
       requireThroneTribute: st.require_throne_tribute !== 0,
       throneItemName: isPlaceholderText(st.throne_item_name) ? "" : st.throne_item_name,
-      throneItemUrl: st.throne_item_url || "https://throne.com/goddessjuli",
+      throneItemUrl: isThroneProfileOnlyUrl(st.throne_item_url) ? "" : st.throne_item_url,
       expectedAmount: (st.expected_amount_minor / 100).toFixed(2),
       expectedCurrency: st.expected_currency || "EUR",
       bufferMinutes: st.buffer_minutes,
@@ -80,6 +87,7 @@ export function AdminSessionsPanel({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: form.id,
+          slug: form.slug,
           title: form.title,
           description: form.description,
           durationMinutes: Number(form.durationMinutes),
@@ -113,14 +121,10 @@ export function AdminSessionsPanel({
 
   const handleToggleActive = async (st: AdminSessionType) => {
     const nextActive = st.is_active !== 1;
-    const missingData =
-      isPlaceholderText(st.description) ||
-      (st.require_throne_tribute !== 0 && isPlaceholderText(st.throne_item_name));
-
-    if (nextActive && missingData) {
+    if (nextActive && !isSessionReadyToPublish(st)) {
       loadForEdit(st);
       onFeedback(
-        `Antes de activar «${st.title}», completá la descripción real y el tributo (si aplica).`
+        `Antes de activar «${st.title}», completá la descripción real y el enlace exacto del artículo en Throne.`
       );
       return;
     }
@@ -188,10 +192,15 @@ export function AdminSessionsPanel({
           <ul className="divide-y divide-white/10">
             {sessionTypes.map((st) => {
               const needsThrone = st.require_throne_tribute !== 0;
-              const hasPlaceholder =
-                isPlaceholderText(st.description) ||
-                (needsThrone && isPlaceholderText(st.throne_item_name));
+              const missingDesc = isPlaceholderText(st.description);
+              const missingItemName = needsThrone && isPlaceholderText(st.throne_item_name);
+              const profileOnlyUrl = needsThrone && isThroneProfileOnlyUrl(st.throne_item_url);
+              const ready = isSessionReadyToPublish(st);
               const isActive = st.is_active === 1;
+              const missingReasons: string[] = [];
+              if (missingDesc) missingReasons.push("descripción real");
+              if (missingItemName) missingReasons.push("nombre exacto del artículo en Throne");
+              if (profileOnlyUrl) missingReasons.push("enlace exacto del artículo (/item/…)");
 
               return (
                 <li key={st.id} className="space-y-3 py-5">
@@ -201,23 +210,25 @@ export function AdminSessionsPanel({
                       <p className="text-sm text-mist">
                         {st.duration_minutes} minutos ·{" "}
                         {needsThrone
-                          ? `Tributo Throne: ${formatMoney(st.expected_amount_minor, st.expected_currency)}`
+                          ? missingItemName || profileOnlyUrl
+                            ? `Importe de referencia: ${formatMoney(st.expected_amount_minor, st.expected_currency)} (sin artículo confirmado)`
+                            : `Tributo Throne: ${formatMoney(st.expected_amount_minor, st.expected_currency)}`
                           : "Sin tributo automático por Throne"}
                       </p>
                     </div>
                     <span
                       className={`border px-2.5 py-1 text-xs font-medium ${
-                        isActive && !hasPlaceholder
+                        isActive && ready
                           ? "border-gold text-gold"
                           : "hairline-subtle text-mist"
                       }`}
                     >
-                      {isActive ? "Activa" : "Pausada"}
+                      {isActive && ready ? "Activa" : "Pausada"}
                     </span>
                   </div>
 
                   <p className="text-sm leading-relaxed text-ivory/90">
-                    {isPlaceholderText(st.description)
+                    {missingDesc
                       ? "Falta escribir la descripción real que verán los visitantes."
                       : st.description}
                   </p>
@@ -226,14 +237,16 @@ export function AdminSessionsPanel({
                     <div className="space-y-1 text-sm">
                       <p className="text-gold">
                         Artículo en Throne:{" "}
-                        {isPlaceholderText(st.throne_item_name)
-                          ? "Pendiente de cargar"
-                          : st.throne_item_name}
+                        {missingItemName ? "Pendiente de cargar" : st.throne_item_name}
                       </p>
                       {st.throne_item_url && (
                         <p className="break-all text-xs text-mist">
                           Enlace:{" "}
-                          {st.throne_item_url.startsWith("https://") ? (
+                          {profileOnlyUrl ? (
+                            <span className="text-[#fca5a5]">
+                              {st.throne_item_url} (solo perfil — falta el enlace del artículo)
+                            </span>
+                          ) : st.throne_item_url.startsWith("https://") ? (
                             <a
                               href={st.throne_item_url}
                               target="_blank"
@@ -250,35 +263,47 @@ export function AdminSessionsPanel({
                     </div>
                   )}
 
-                  {hasPlaceholder && (
+                  {!ready && (
                     <p className="border-l-2 border-[#f87171] pl-3 text-sm text-[#fca5a5]">
-                      No se publica en la web hasta que completes los datos pendientes.
+                      No se publica en la web. Falta: {missingReasons.join(", ")}.
                     </p>
                   )}
 
                   <div className="flex flex-wrap gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => loadForEdit(st)}
-                      className="min-h-[44px] border hairline-gold px-4 text-sm text-gold hover:bg-elevated"
-                    >
-                      Editar
-                    </button>
-                    <button
-                      type="button"
-                      disabled={togglingId === st.id}
-                      onClick={() => handleToggleActive(st)}
-                      className="min-h-[44px] border hairline-subtle px-4 text-sm text-ivory hover:border-gold disabled:opacity-50"
-                    >
-                      {isActive ? "Pausar" : "Activar"}
-                    </button>
-                    {isActive && !hasPlaceholder && (
+                    {ready ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => loadForEdit(st)}
+                          className="min-h-[44px] border hairline-gold px-4 text-sm text-gold hover:bg-elevated"
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          disabled={togglingId === st.id}
+                          onClick={() => handleToggleActive(st)}
+                          className="min-h-[44px] border hairline-subtle px-4 text-sm text-ivory hover:border-gold disabled:opacity-50"
+                        >
+                          {isActive ? "Pausar" : "Activar"}
+                        </button>
+                        {isActive && (
+                          <button
+                            type="button"
+                            onClick={onGoToAgenda}
+                            className="min-h-[44px] px-2 text-sm text-gold underline-offset-4 hover:underline"
+                          >
+                            Liberar fechas →
+                          </button>
+                        )}
+                      </>
+                    ) : (
                       <button
                         type="button"
-                        onClick={onGoToAgenda}
-                        className="min-h-[44px] px-2 text-sm text-gold underline-offset-4 hover:underline"
+                        onClick={() => loadForEdit(st)}
+                        className="min-h-[44px] border hairline-gold px-4 text-sm font-medium text-gold hover:bg-elevated"
                       >
-                        Liberar fechas →
+                        Completar para activar
                       </button>
                     )}
                   </div>
@@ -406,15 +431,16 @@ export function AdminSessionsPanel({
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <label className="block text-sm text-mist">
-                  Tributo *
+                  Tributo exacto * (referencia inicial: 30,85 €)
                   <input
                     required
                     type="number"
                     min="0.01"
                     step="0.01"
+                    placeholder="Ej. 30.85"
                     value={form.expectedAmount}
                     onChange={(e) => setForm({ ...form, expectedAmount: e.target.value })}
-                    className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                    className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory placeholder:text-mist/50"
                   />
                 </label>
                 <label className="block text-sm text-mist">

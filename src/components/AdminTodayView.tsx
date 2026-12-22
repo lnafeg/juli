@@ -11,7 +11,7 @@ import {
   formatReadableDate,
   formatShortDate,
   formatTimeInZone,
-  isPlaceholderText,
+  isSessionReadyToPublish,
   todayStrInTz,
 } from "@/lib/admin-labels";
 import { formatShortZoneLabel } from "@/lib/timezone-label";
@@ -80,28 +80,80 @@ export function AdminTodayView({
     [exceptions, todayStr]
   );
 
-  const completedSessions = sessionTypes.filter(
-    (s) =>
-      !isPlaceholderText(s.description) &&
-      (s.require_throne_tribute === 0 || !isPlaceholderText(s.throne_item_name))
-  );
+  const completedSessions = sessionTypes.filter((s) => isSessionReadyToPublish(s));
   const activeSessions = sessionTypes.filter((s) => s.is_active === 1);
-  const hasReadySession = activeSessions.some(
-    (s) =>
-      !isPlaceholderText(s.description) &&
-      (s.require_throne_tribute === 0 || !isPlaceholderText(s.throne_item_name))
-  );
+  const hasReadySession = activeSessions.some((s) => isSessionReadyToPublish(s));
   const weeklyEnabled = Boolean(hostSettings.weeklyTemplatesEnabled);
 
+  const setupSection = (!hasReadySession || upcomingOpenDates.length === 0) && (
+    <section
+      aria-labelledby="setup-heading"
+      className="border-l-2 border-gold bg-surface/60 px-5 py-4"
+    >
+      <h3 id="setup-heading" className="font-display text-2xl text-ivory">
+        Puesta en marcha de tu agenda
+      </h3>
+      <ol className="mt-3 space-y-3 text-sm text-mist">
+        <li className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            1. Completá los datos reales de al menos una sesión{" "}
+            <strong className="text-ivory">
+              ({completedSessions.length > 0 ? "listo" : "pendiente"})
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate("sessions")}
+            className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
+          >
+            Ir a Sesiones y tributo
+          </button>
+        </li>
+        <li className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            2. Activá esa sesión para que pueda publicarse{" "}
+            <strong className="text-ivory">
+              ({hasReadySession ? "listo" : "pendiente"})
+            </strong>
+          </span>
+          {!hasReadySession && (
+            <button
+              type="button"
+              onClick={() => onNavigate("sessions")}
+              className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
+            >
+              Revisar sesiones
+            </button>
+          )}
+        </li>
+        <li className="flex flex-wrap items-center justify-between gap-3">
+          <span>
+            3. Recién después liberá fechas concretas en tu calendario{" "}
+            <strong className="text-ivory">
+              ({upcomingOpenDates.length > 0 ? `${upcomingOpenDates.length} abierta(s)` : "pendiente"})
+            </strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => onNavigate("agenda")}
+            className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
+          >
+            Abrir Agenda
+          </button>
+        </li>
+      </ol>
+    </section>
+  );
+
   return (
-    <div className="mt-8 space-y-10">
+    <div className="mt-8 space-y-8">
       {/* Encabezado editorial del día */}
-      <header className="border-b hairline-gold pb-6">
+      <header className="border-b hairline-gold pb-5">
         <p className="text-sm text-gold">Hoy · {hostSettings.hostLocationLabel}</p>
         <h2 className="mt-1 font-display text-4xl font-medium leading-tight text-ivory sm:text-5xl">
           {formatReadableDate(todayStr)}
         </h2>
-        <div className="mt-5 flex flex-wrap gap-x-8 gap-y-2 text-sm text-mist">
+        <div className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm text-mist">
           <span>
             Horario fijo semanal:{" "}
             <strong className="font-medium text-ivory">
@@ -122,66 +174,8 @@ export function AdminTodayView({
         </div>
       </header>
 
-      {/* Puesta en marcha guiada (solo si falta completar pasos) */}
-      {(!hasReadySession || upcomingOpenDates.length === 0) && (
-        <section
-          aria-labelledby="setup-heading"
-          className="border-l-2 border-gold bg-surface/60 px-5 py-4"
-        >
-          <h3 id="setup-heading" className="font-display text-2xl text-ivory">
-            Puesta en marcha de tu agenda
-          </h3>
-          <ol className="mt-3 space-y-3 text-sm text-mist">
-            <li className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                1. Completá los datos reales de al menos una sesión{" "}
-                <strong className="text-ivory">
-                  ({completedSessions.length > 0 ? "listo" : "pendiente"})
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate("sessions")}
-                className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
-              >
-                Ir a Sesiones y tributo
-              </button>
-            </li>
-            <li className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                2. Activá esa sesión para que pueda publicarse{" "}
-                <strong className="text-ivory">
-                  ({hasReadySession ? "listo" : "pendiente"})
-                </strong>
-              </span>
-              {!hasReadySession && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate("sessions")}
-                  className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
-                >
-                  Revisar sesiones
-                </button>
-              )}
-            </li>
-            <li className="flex flex-wrap items-center justify-between gap-3">
-              <span>
-                3. Recién después liberá fechas concretas en tu calendario{" "}
-                <strong className="text-ivory">
-                  ({upcomingOpenDates.length > 0 ? `${upcomingOpenDates.length} abierta(s)` : "pendiente"})
-                </strong>
-              </span>
-              <button
-                type="button"
-                onClick={() => onNavigate("agenda")}
-                className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
-              >
-                Abrir Agenda
-              </button>
-            </li>
-          </ol>
-        </section>
-      )}
+      {/* Los bloques operativos van primero; puesta en marcha queda arriba solo si aún no hay sesiones listas */}
+      {!hasReadySession && setupSection}
 
       {/* Tres bloques editoriales separados por filetes finos */}
       <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
@@ -369,6 +363,8 @@ export function AdminTodayView({
           )}
         </section>
       </div>
+
+      {hasReadySession && setupSection}
     </div>
   );
 }

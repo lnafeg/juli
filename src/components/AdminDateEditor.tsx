@@ -11,7 +11,7 @@ import {
   formatMoney,
   formatReadableDate,
   formatTimeInZone,
-  isPlaceholderText,
+  isSessionReadyToPublish,
 } from "@/lib/admin-labels";
 import { formatShortZoneLabel } from "@/lib/timezone-label";
 
@@ -19,17 +19,6 @@ const QUICK_BLOCKS = [
   { label: "Mañana", start: "10:00", end: "13:00" },
   { label: "Tarde", start: "14:00", end: "17:00" },
   { label: "Noche", start: "18:00", end: "21:00" },
-] as const;
-
-const ZONE_PRESETS = [
-  { short: "Argentina", tz: "America/Argentina/Buenos_Aires" },
-  { short: "España", tz: "Europe/Madrid" },
-  { short: "EE. UU. Este", tz: "America/New_York" },
-  { short: "México", tz: "America/Mexico_City" },
-  { short: "Reino Unido", tz: "Europe/London" },
-  { short: "Colombia", tz: "America/Bogota" },
-  { short: "Chile", tz: "America/Santiago" },
-  { short: "Uruguay", tz: "America/Montevideo" },
 ] as const;
 
 interface AdminDateEditorProps {
@@ -79,11 +68,7 @@ export function AdminDateEditor({
 
   const effectiveLocationLabel = formatShortZoneLabel(exTz);
   const sessionInactive = activeSession ? activeSession.is_active === 0 : true;
-  const sessionHasPlaceholder = activeSession
-    ? isPlaceholderText(activeSession.description) ||
-      (activeSession.require_throne_tribute !== 0 &&
-        isPlaceholderText(activeSession.throne_item_name))
-    : true;
+  const sessionHasPlaceholder = activeSession ? !isSessionReadyToPublish(activeSession) : true;
   const releaseBlocked = mode === "open" && (!activeSession || sessionInactive || sessionHasPlaceholder);
 
   const activeBookingsCount = selectedDateBookings.filter(
@@ -403,36 +388,12 @@ export function AdminDateEditor({
               </div>
 
               <div className="space-y-3 border-t hairline-subtle pt-4">
-                <p className="text-sm font-medium text-ivory">
+                <label className="block text-sm font-medium text-ivory">
                   Zona horaria de esta fecha
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {ZONE_PRESETS.map((preset) => {
-                    const active = exTz === preset.tz;
-                    return (
-                      <button
-                        key={preset.tz}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => setExTz(preset.tz)}
-                        className={`min-h-[44px] border px-3 text-xs ${
-                          active
-                            ? "border-gold bg-elevated font-medium text-ivory"
-                            : "hairline-subtle text-mist hover:text-ivory"
-                        }`}
-                      >
-                        {preset.short}
-                      </button>
-                    );
-                  })}
-                </div>
-
-                <label className="block text-xs text-mist">
-                  Elegir zona
                   <TimezoneSelect
                     value={exTz}
                     onChange={setExTz}
-                    className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                    className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
                   />
                 </label>
 

@@ -293,7 +293,7 @@ export function AdminAccessPanel({
                           <span className="font-medium text-ivory">{a.email}</span>
                           {isOwner && (
                             <span className="border border-gold px-2 py-0.5 text-xs text-gold">
-                              Propietaria
+                              Cuenta propietaria
                             </span>
                           )}
                           {isSelf && (

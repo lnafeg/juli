@@ -16,19 +16,33 @@ declare global {
         }
       ) => string;
       remove?: (widgetId: string) => void;
+      reset?: (widgetId: string) => void;
     };
   }
 }
 
 interface TurnstileWidgetProps {
   onToken: (token: string | null) => void;
+  resetKey?: number;
 }
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
-export function TurnstileWidget({ onToken }: TurnstileWidgetProps) {
+export function TurnstileWidget({ onToken, resetKey = 0 }: TurnstileWidgetProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const widgetIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (resetKey === 0) return;
+    onToken(null);
+    if (widgetIdRef.current && window.turnstile?.reset) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {
+        // Ignore reset errors if widget unmounted
+      }
+    }
+  }, [resetKey, onToken]);
 
   useEffect(() => {
     if (!SITE_KEY) {

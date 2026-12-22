@@ -17,6 +17,7 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
   const [password, setPassword] = useState("");
   const [code, setCode] = useState("");
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
   const turnstileRef = useRef<string | null>(null);
   const [googleClientId, setGoogleClientId] = useState<string>(FALLBACK_GOOGLE_CLIENT_ID);
   const [googleReady, setGoogleReady] = useState(false);
@@ -55,13 +56,16 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "google", idToken, turnstileToken: token }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error || "No se pudo iniciar sesión con Google.");
+        setTurnstileResetKey((k) => k + 1);
+        const detail = json.code ? ` (${json.code})` : "";
+        setError(`${json.error || "No se pudo iniciar sesión con Google."}${detail}`);
         return;
       }
       await onAuthenticated();
     } catch {
+      setTurnstileResetKey((k) => k + 1);
       setError("Error de red al iniciar sesión con Google.");
     } finally {
       setBusy(false);
@@ -81,11 +85,12 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
           if (resp.credential) void handleGoogleLogin(resp.credential);
         },
       });
+      const btnWidth = Math.max(220, Math.min(320, el.clientWidth || 280));
       window.google.accounts.id.renderButton(el, {
         theme: "filled_black",
         size: "large",
         text: "continue_with",
-        width: 320,
+        width: btnWidth,
       });
       setGoogleReady(true);
     };
@@ -115,13 +120,16 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ mode: "password", email, password, turnstileToken }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error || "No se pudo iniciar sesión.");
+        setTurnstileResetKey((k) => k + 1);
+        const detail = json.code ? ` (${json.code})` : "";
+        setError(`${json.error || "No se pudo iniciar sesión."}${detail}`);
         return;
       }
       await onAuthenticated();
     } catch {
+      setTurnstileResetKey((k) => k + 1);
       setError("Error de red al iniciar sesión.");
     } finally {
       setBusy(false);
@@ -139,13 +147,16 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ code: code.trim(), turnstileToken }),
       });
-      const json = (await res.json()) as { ok?: boolean; error?: string };
+      const json = (await res.json()) as { ok?: boolean; error?: string; code?: string };
       if (!res.ok || !json.ok) {
-        setError(json.error || "Código inválido, caducado o ya utilizado.");
+        setTurnstileResetKey((k) => k + 1);
+        const detail = json.code ? ` (${json.code})` : "";
+        setError(`${json.error || "Código inválido, caducado o ya utilizado."}${detail}`);
         return;
       }
       window.location.href = `/admin/invitacion/?token=${encodeURIComponent(code.trim())}`;
     } catch {
+      setTurnstileResetKey((k) => k + 1);
       setError("Error de red al validar el código.");
     } finally {
       setBusy(false);
@@ -193,27 +204,42 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
       </div>
 
       {error && (
-        <div role="alert" className="border-l-2 border-crimson-bright bg-crimson/15 p-3 text-xs text-ivory">
+        <div
+          role="alert"
+          className="border border-[#f87171]/70 bg-[#7f1d1d]/30 p-3.5 text-sm font-medium text-[#fecaca]"
+        >
           {error}
         </div>
       )}
 
       {panelMode === "login" ? (
-        <div className="space-y-5 border hairline-gold bg-surface p-6">
+        <div className="space-y-5 overflow-hidden border hairline-gold bg-surface p-4 sm:p-6">
           <h2 className="font-display text-2xl text-ivory">Iniciar sesión de administradora</h2>
 
-          <TurnstileWidget key="admin-login-ts" onToken={setTurnstileToken} />
+          <TurnstileWidget
+            key="admin-login-ts"
+            onToken={setTurnstileToken}
+            resetKey={turnstileResetKey}
+          />
 
           {googleClientId && (
             <div className="space-y-2.5 border-b hairline-subtle pb-5">
               <p className="text-xs font-medium text-gold">Opción recomendada (un toque):</p>
-              <div id="google-admin-login-btn" className="min-h-[44px]" />
+              <div
+                id="google-admin-login-btn"
+                className="flex min-h-[44px] w-full max-w-full justify-start overflow-hidden"
+              />
               {!googleReady && (
-                <p className="text-[11px] text-mist">Cargando botón de Google...</p>
+                <p className="text-xs text-mist">Cargando botón de Google...</p>
               )}
               {!turnstileToken && (
-                <p className="text-[11px] text-mist">
+                <p className="text-xs text-[#fcd34d]">
                   Primero completá la verificación de seguridad de arriba para entrar con Google.
+                </p>
+              )}
+              {error && (
+                <p role="alert" className="text-xs font-medium text-[#fca5a5]">
+                  {error}
                 </p>
               )}
             </div>
@@ -269,7 +295,11 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
               className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 font-mono text-sm tracking-wider text-ivory"
             />
           </label>
-          <TurnstileWidget key="admin-code-ts" onToken={setTurnstileToken} />
+          <TurnstileWidget
+            key="admin-code-ts"
+            onToken={setTurnstileToken}
+            resetKey={turnstileResetKey}
+          />
           <button
             type="submit"
             disabled={busy}

@@ -128,7 +128,36 @@ export function AdminVisualSchedule({
             </p>
           </div>
 
-          {sessionTypes.length > 0 && (
+          {sessionTypes.length > 0 && sessionTypes.length <= 4 ? (
+            <div className="w-full sm:w-auto">
+              <p className="mb-1.5 text-xs text-mist">Sesión para liberar</p>
+              <div
+                role="group"
+                aria-label="Sesión para liberar"
+                className="flex flex-wrap gap-2"
+              >
+                {sessionTypes.map((st) => {
+                  const active = selectedTypeId === st.id;
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => setSelectedTypeId(st.id)}
+                      className={`min-h-[44px] border px-3.5 text-left text-xs ${
+                        active
+                          ? "border-gold bg-elevated font-medium text-ivory"
+                          : "hairline-subtle text-mist hover:text-ivory"
+                      }`}
+                    >
+                      {st.title} · {st.duration_minutes} min
+                      {st.is_active === 0 ? " (Pausada)" : ""}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ) : sessionTypes.length > 4 ? (
             <label className="block w-full text-xs text-mist sm:w-auto sm:min-w-[300px]">
               Sesión para liberar
               <select
@@ -144,7 +173,7 @@ export function AdminVisualSchedule({
                 ))}
               </select>
             </label>
-          )}
+          ) : null}
         </div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">

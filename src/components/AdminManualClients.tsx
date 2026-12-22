@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import type { AdminSessionType } from "./AdminScheduleTabs";
+import type { AdminException, AdminSessionType } from "./AdminScheduleTabs";
 import { TimezoneSelect } from "./TimezoneSelect";
 import { AdminClientsList } from "./AdminClientsList";
-import { formatFriendlyTimezone } from "@/lib/timezone-label";
+import { formatFriendlyTimezone, formatShortZoneLabel } from "@/lib/timezone-label";
 import { formatMoney } from "@/lib/admin-labels";
 import { localDateTimeToUtc, parseTimeToMinutes } from "@/server/timezone";
 
@@ -47,6 +47,7 @@ interface AdminManualClientsProps {
   hostTimezone: string;
   hostLocationLabel: string;
   sessionTypes: AdminSessionType[];
+  exceptions?: AdminException[];
   clients: AdminClientRow[];
   manualPayments: AdminManualPaymentRow[];
   onFeedback: (msg: string) => void;
@@ -83,6 +84,7 @@ export function AdminManualClients({
   hostTimezone,
   hostLocationLabel,
   sessionTypes,
+  exceptions = [],
   clients,
   manualPayments,
   onFeedback,
@@ -105,6 +107,24 @@ export function AdminManualClients({
   const [sessionTypeId, setSessionTypeId] = useState(sessionTypes[0]?.id ?? "");
   const [apptDate, setApptDate] = useState("");
   const [apptTime, setApptTime] = useState("18:00");
+  const [apptTimezone, setApptTimezone] = useState(hostTimezone);
+
+  useEffect(() => {
+    if (!apptDate) {
+      setApptTimezone(hostTimezone);
+      return;
+    }
+    const matching = exceptions.find(
+      (ex) =>
+        ex.date_ar === apptDate &&
+        ex.is_closed === 0 &&
+        ex.host_timezone &&
+        (!ex.session_type_id || ex.session_type_id === (sessionTypeId || sessionTypes[0]?.id))
+    );
+    setApptTimezone(matching?.host_timezone || hostTimezone);
+  }, [apptDate, sessionTypeId, sessionTypes, exceptions, hostTimezone]);
+
+  const apptZoneLabel = formatShortZoneLabel(apptTimezone) || hostLocationLabel;
 
   const [busy, setBusy] = useState(false);
   const [generatedClaimUrl, setGeneratedClaimUrl] = useState<string | null>(null);
@@ -115,8 +135,8 @@ export function AdminManualClients({
 
   const timePreview = useMemo(() => {
     if (mode !== "appointment") return null;
-    return formatDualTimePreview(apptDate, apptTime, hostTimezone, timezone);
-  }, [mode, apptDate, apptTime, hostTimezone, timezone]);
+    return formatDualTimePreview(apptDate, apptTime, apptTimezone, timezone);
+  }, [mode, apptDate, apptTime, apptTimezone, timezone]);
 
   const parsedAmountMinor = Math.round((Number(amountMajor.replace(",", ".")) || 0) * 100);
 
@@ -156,6 +176,7 @@ export function AdminManualClients({
                   sessionTypeId: sessionTypeId || sessionTypes[0]?.id,
                   dateLocal: apptDate,
                   startTimeLocal: apptTime,
+                  timezone: apptTimezone,
                 }
               : undefined,
         }),
@@ -408,9 +429,7 @@ export function AdminManualClients({
             {mode === "appointment" && (
               <div className="space-y-3 border-l-2 border-gold/50 pl-4 pt-1">
                 <p className="text-xs text-mist">
-                  La hora de la cita se carga en{" "}
-                  <strong className="text-ivory">tu zona ({hostLocationLabel})</strong>. Abajo te
-                  mostramos cómo la verá el cliente en la suya.
+                  La hora de la cita se toma en la zona elegida para esa fecha ({apptZoneLabel}).
                 </p>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <label className="block text-xs text-mist">
@@ -438,7 +457,7 @@ export function AdminManualClients({
                     />
                   </label>
                   <label className="block text-xs text-mist">
-                    Hora en tu zona *
+                    Hora ({apptZoneLabel}) *
                     <input
                       required
                       type="time"
@@ -448,6 +467,14 @@ export function AdminManualClients({
                     />
                   </label>
                 </div>
+                <label className="block text-xs text-mist">
+                  Zona horaria de la cita
+                  <TimezoneSelect
+                    value={apptTimezone}
+                    onChange={setApptTimezone}
+                    className="mt-1 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                  />
+                </label>
               </div>
             )}
 
@@ -484,7 +511,7 @@ export function AdminManualClients({
             {mode === "appointment" && timePreview && (
               <p className="text-xs text-mist">
                 {selectedSession ? `${selectedSession.title} — ` : ""}
-                Tu hora ({hostLocationLabel}):{" "}
+                Tu hora ({apptZoneLabel}):{" "}
                 <strong className="text-ivory">{timePreview.hostLabel}</strong> · Hora del cliente
                 ({formatFriendlyTimezone(timezone)}):{" "}
                 <strong className="text-ivory">{timePreview.clientLabel}</strong>

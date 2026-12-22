@@ -35,16 +35,16 @@ export function AdminWeeklyFallback({
   const [newEnd, setNewEnd] = useState("21:00");
   const [newCapacity, setNewCapacity] = useState(1);
   const [togglingMaster, setTogglingMaster] = useState(false);
+  const [confirmEnable, setConfirmEnable] = useState(false);
 
   const weeklyEnabled = Boolean(hostSettings.weeklyTemplatesEnabled);
   const sessionTemplates = activeSession
     ? templates.filter((t) => t.session_type_id === activeSession.id)
     : [];
 
-  const handleToggleMaster = async () => {
+  const applyMasterToggle = async (next: boolean) => {
     setTogglingMaster(true);
     try {
-      const next = !weeklyEnabled;
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -58,7 +58,10 @@ export function AdminWeeklyFallback({
             : "Horario fijo semanal apagado. Solo se publican las fechas puntuales que liberes arriba."
           : json.error || "No se pudo cambiar el interruptor."
       );
-      if (json.ok) await onRefresh();
+      if (json.ok) {
+        setConfirmEnable(false);
+        await onRefresh();
+      }
     } finally {
       setTogglingMaster(false);
     }
@@ -131,7 +134,13 @@ export function AdminWeeklyFallback({
           type="button"
           aria-pressed={weeklyEnabled}
           disabled={togglingMaster}
-          onClick={handleToggleMaster}
+          onClick={() => {
+            if (weeklyEnabled) {
+              void applyMasterToggle(false);
+            } else {
+              setConfirmEnable(true);
+            }
+          }}
           className={`min-h-[44px] border px-5 text-sm font-medium ${
             weeklyEnabled
               ? "border-gold bg-elevated text-gold"
@@ -141,6 +150,53 @@ export function AdminWeeklyFallback({
           {weeklyEnabled ? "Apagar horario fijo" : "Encender horario fijo"}
         </button>
       </div>
+
+      {confirmEnable && !weeklyEnabled && (
+        <div
+          role="alertdialog"
+          aria-labelledby="weekly-confirm-title"
+          className="mt-4 space-y-3 border-l-2 border-gold bg-surface/80 px-5 py-4 text-sm"
+        >
+          <p id="weekly-confirm-title" className="font-medium text-gold">
+            Revisá qué se publicaría antes de encender el horario fijo
+          </p>
+          {templates.length === 0 ? (
+            <p className="text-mist">No hay horarios fijos cargados todavía.</p>
+          ) : (
+            <ul className="space-y-1 text-xs text-ivory">
+              {templates.map((t) => {
+                const dayName = WEEK_DAYS_ORDERED.find((d) => d.dow === t.day_of_week)?.name || "Día";
+                return (
+                  <li key={t.id}>
+                    {dayName} · {t.start_time_ar}–{t.end_time_ar}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <p className="text-xs text-mist">
+            Si alguno no corresponde, eliminalo abajo antes de encender. Total: {templates.length}{" "}
+            franja(s) repetida(s).
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              disabled={togglingMaster}
+              onClick={() => void applyMasterToggle(true)}
+              className="min-h-[44px] bg-crimson px-5 text-sm font-medium text-white hover:bg-[#dc1e63] disabled:opacity-60"
+            >
+              Confirmar y encender
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmEnable(false)}
+              className="min-h-[44px] border hairline-subtle px-5 text-sm text-ivory hover:border-gold"
+            >
+              Cancelar
+            </button>
+          </div>
+        </div>
+      )}
 
       <details className="mt-4">
         <summary className="min-h-[44px] cursor-pointer py-2 text-sm text-gold hover:text-ivory">

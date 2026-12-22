@@ -10,7 +10,7 @@ import type {
   SessionTypeRecord,
   WeeklyTemplateRecord,
 } from "./types";
-import { isPlaceholderText, slugifySessionTitle } from "../lib/admin-labels";
+import { isPlaceholderText, isSessionReadyToPublish, isThroneProfileOnlyUrl, slugifySessionTitle } from "../lib/admin-labels";
 
 const ALLOWED_ADMIN_TRANSITIONS: Record<string, BookingStatus> = {
   approve: "confirmed",
@@ -178,9 +178,21 @@ export async function upsertSessionType(
   nowIso = new Date().toISOString()
 ): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   const title = input.title?.trim();
-  const rawSlug = input.slug?.trim() || (title ? slugifySessionTitle(title) : "");
-  const slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
   const requireThrone = input.requireThroneTribute !== false;
+  const existingRow = input.id
+    ? await db
+        .prepare("SELECT slug FROM session_types WHERE id = ?")
+        .bind(input.id)
+        .first<{ slug: string }>()
+    : null;
+  if (input.id && !existingRow) {
+    return { ok: false, error: "Tipo de sesión no encontrado." };
+  }
+  const rawSlug =
+    input.slug?.trim() ||
+    existingRow?.slug ||
+    (title ? slugifySessionTitle(title) : "");
+  const slug = rawSlug.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
   const itemName = requireThrone
     ? (input.throneItemName ?? "").trim()
     : (input.throneItemName ?? "").trim() || title || "Sin tributo Throne";
@@ -197,6 +209,17 @@ export async function upsertSessionType(
   }
   if (!requireThrone && itemUrl && !itemUrl.startsWith("https://")) {
     return { ok: false, error: "El enlace de Throne debe empezar con https://." };
+  }
+  if (input.isActive !== false) {
+    if (isPlaceholderText(input.description)) {
+      return { ok: false, error: "Completá la descripción real antes de activar la sesión." };
+    }
+    if (requireThrone && (isPlaceholderText(itemName) || isThroneProfileOnlyUrl(itemUrl))) {
+      return {
+        ok: false,
+        error: "Para activar una sesión con Throne necesitás el nombre y enlace exacto del artículo (no solo el perfil).",
+      };
+    }
   }
   if (input.durationMinutes < 5 || input.durationMinutes > 480) {
     return { ok: false, error: "Duración debe estar entre 5 y 480 minutos." };
@@ -414,7 +437,7 @@ export async function createDateException(
     }
     if (input.sessionTypeId) {
       const st = await db
-        .prepare("SELECT title, description, is_active, require_throne_tribute, throne_item_name FROM session_types WHERE id = ?")
+        .prepare("SELECT title, description, is_active, require_throne_tribute, throne_item_name, throne_item_url FROM session_types WHERE id = ?")
         .bind(input.sessionTypeId)
         .first<{
           title: string;
@@ -422,6 +445,7 @@ export async function createDateException(
           is_active: number;
           require_throne_tribute?: number;
           throne_item_name: string;
+          throne_item_url: string;
         }>();
       if (!st) {
         return { ok: false, error: "Tipo de sesión no encontrado." };
@@ -429,11 +453,11 @@ export async function createDateException(
       if (st.is_active !== 1) {
         return { ok: false, error: `No podés liberar fechas para «${st.title}» mientras esté pausada.` };
       }
-      if (
-        isPlaceholderText(st.description) ||
-        (st.require_throne_tribute !== 0 && isPlaceholderText(st.throne_item_name))
-      ) {
-        return { ok: false, error: `Completá los datos reales de «${st.title}» antes de liberar fechas.` };
+      if (!isSessionReadyToPublish(st)) {
+        return {
+          ok: false,
+          error: `Completá los datos reales y el enlace exacto del artículo de Throne en «${st.title}» antes de liberar fechas.`,
+        };
       }
     }
   }

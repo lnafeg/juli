@@ -256,7 +256,7 @@ describe("Cuentas post-pago (Magic Link + Passkey), Panel Admin (Cloudflare Acce
       minNoticeHours: 2,
       defaultCapacity: 1,
       throneItemName: "Sesión VIP 45",
-      throneItemUrl: "https://throne.com/goddessjuli",
+      throneItemUrl: "https://throne.com/goddessjuli/item/vip-45-test",
       expectedAmountMinor: 8000,
       expectedCurrency: "EUR",
     });

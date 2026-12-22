@@ -223,8 +223,8 @@ export function AdminDashboard() {
         )}
       </header>
 
-      {/* Estado honesto de avisos automáticos */}
-      {data && (
+      {/* Estado honesto de avisos automáticos (en Hoy ya se muestra dentro del encabezado) */}
+      {data && tab !== "today" && (
         <div className="mt-5 border-b hairline-subtle pb-4 text-sm">
           {!notificationsConfigured ? (
             <p className="text-mist">
@@ -369,6 +369,7 @@ export function AdminDashboard() {
                   hostTimezone={data.hostSettings.hostTimezone}
                   hostLocationLabel={data.hostSettings.hostLocationLabel}
                   sessionTypes={data.sessionTypes}
+                  exceptions={data.exceptions}
                   clients={data.clients ?? []}
                   manualPayments={data.manualPayments ?? []}
                   onFeedback={setFeedback}

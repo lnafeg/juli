@@ -28,7 +28,7 @@ describe("Reservas, concurrencia, expiración, webhook Throne Ed25519 y outbox",
 
     await db
       .prepare(
-        "UPDATE session_types SET description = 'Videollamada privada de 30 minutos.', throne_item_name = ?, expected_amount_minor = 3000, expected_currency = 'EUR', is_active = 1 WHERE id = ?"
+        "UPDATE session_types SET description = 'Videollamada privada de 30 minutos.', throne_item_name = ?, throne_item_url = 'https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6', expected_amount_minor = 3000, expected_currency = 'EUR', is_active = 1 WHERE id = ?"
       )
       .bind(THRONE_ITEM_NAME, SESSION_TYPE_ID)
       .run();
