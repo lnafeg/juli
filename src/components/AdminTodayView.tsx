@@ -130,7 +130,13 @@ export function AdminTodayView({
           <span>
             3. Recién después liberá fechas concretas en tu calendario{" "}
             <strong className="text-ivory">
-              ({upcomingOpenDates.length > 0 ? `${upcomingOpenDates.length} abierta(s)` : "pendiente"})
+              (
+              {upcomingOpenDates.length === 0
+                ? "pendiente"
+                : upcomingOpenDates.length === 1
+                  ? "1 abierta"
+                  : `${upcomingOpenDates.length} abiertas`}
+              )
             </strong>
           </span>
           <button

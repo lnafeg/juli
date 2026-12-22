@@ -437,7 +437,7 @@ export async function createDateException(
     }
     if (input.sessionTypeId) {
       const st = await db
-        .prepare("SELECT title, description, is_active, require_throne_tribute, throne_item_name, throne_item_url FROM session_types WHERE id = ?")
+        .prepare("SELECT title, description, is_active, require_throne_tribute, throne_item_name, throne_item_url, expected_amount_minor FROM session_types WHERE id = ?")
         .bind(input.sessionTypeId)
         .first<{
           title: string;
@@ -446,6 +446,7 @@ export async function createDateException(
           require_throne_tribute?: number;
           throne_item_name: string;
           throne_item_url: string;
+          expected_amount_minor: number;
         }>();
       if (!st) {
         return { ok: false, error: "Tipo de sesión no encontrado." };

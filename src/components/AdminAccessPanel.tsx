@@ -313,7 +313,11 @@ export function AdminAccessPanel({
                         <p className="text-xs text-mist">
                           Acceso con {a.auth_method === "google" ? "Google" : "correo y contraseña"} ·{" "}
                           {a.email_verified_at ? "Correo verificado" : "Pendiente de verificación"} ·{" "}
-                          {a.active_sessions} sesión(es) activa(s)
+                          {a.active_sessions === 0
+                            ? "Sin sesiones activas"
+                            : a.active_sessions === 1
+                              ? "1 sesión activa"
+                              : `${a.active_sessions} sesiones activas`}
                         </p>
                       </div>
 

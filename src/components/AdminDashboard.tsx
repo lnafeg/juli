@@ -184,13 +184,11 @@ export function AdminDashboard() {
   };
 
   return (
-    <main className="mx-auto max-w-6xl px-5 py-10 text-ivory sm:px-8">
-      <a
-        href="#admin-panel-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:border focus:border-gold focus:bg-void focus:px-4 focus:py-2 focus:text-sm focus:text-gold"
-      >
-        Saltar al contenido principal
-      </a>
+    <main
+      id={data ? undefined : "contenido-principal"}
+      tabIndex={data ? undefined : -1}
+      className="mx-auto max-w-6xl px-5 py-10 text-ivory focus:outline-none sm:px-8"
+    >
 
       <header className="flex flex-wrap items-center justify-between gap-4 border-b hairline-gold pb-6">
         <div className="flex items-center gap-4">
@@ -234,7 +232,9 @@ export function AdminDashboard() {
             <div className="space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-ivory">
-                  Hay {pendingOutbox.length} aviso(s) pendiente(s) de envío.
+                  {pendingOutbox.length === 1
+                    ? "Hay 1 aviso pendiente de envío."
+                    : `Hay ${pendingOutbox.length} avisos pendientes de envío.`}
                 </p>
                 <button
                   type="button"
@@ -320,7 +320,7 @@ export function AdminDashboard() {
           </div>
 
           <div
-            id="admin-panel-content"
+            id="contenido-principal"
             className="focus:outline-none"
             tabIndex={-1}
           >

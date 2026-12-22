@@ -41,17 +41,79 @@ export function isThroneProfileOnlyUrl(url: string | null | undefined): boolean 
   }
 }
 
+export function getSessionMissingRequirements(st: {
+  description?: string | null;
+  require_throne_tribute?: number;
+  throne_item_name?: string | null;
+  throne_item_url?: string | null;
+  expected_amount_minor?: number | null;
+}): string[] {
+  const missing: string[] = [];
+  if (isPlaceholderText(st.description)) missing.push("descripción real");
+  if (st.require_throne_tribute !== 0) {
+    if (isPlaceholderText(st.throne_item_name)) {
+      missing.push("nombre exacto del artículo en Throne");
+    }
+    if (isThroneProfileOnlyUrl(st.throne_item_url)) {
+      missing.push("enlace exacto del artículo (/item/…)");
+    }
+    if (
+      st.expected_amount_minor !== undefined &&
+      !(Number.isFinite(st.expected_amount_minor) && Number(st.expected_amount_minor) > 0)
+    ) {
+      missing.push("importe exacto del tributo");
+    }
+  }
+  return missing;
+}
+
 export function isSessionReadyToPublish(st: {
   description?: string | null;
   require_throne_tribute?: number;
   throne_item_name?: string | null;
   throne_item_url?: string | null;
+  expected_amount_minor?: number | null;
 }): boolean {
-  if (isPlaceholderText(st.description)) return false;
-  if (st.require_throne_tribute === 0) return true;
-  if (isPlaceholderText(st.throne_item_name)) return false;
-  if (isThroneProfileOnlyUrl(st.throne_item_url)) return false;
-  return true;
+  return getSessionMissingRequirements(st).length === 0;
+}
+
+export function getSessionPreviewTributeText(params: {
+  requireThroneTribute: boolean;
+  amountMinor: number;
+  currency: string;
+}): string {
+  if (!params.requireThroneTribute) {
+    return "Coordinación sin tributo automático";
+  }
+  if (!Number.isFinite(params.amountMinor) || params.amountMinor <= 0) {
+    return "Falta indicar el importe del tributo";
+  }
+  return `Tributo: ${formatMoney(params.amountMinor, params.currency)}`;
+}
+
+const WEEK_DAY_SORT_ORDER = new Map<number, number>([
+  [1, 0], // Lunes
+  [2, 1], // Martes
+  [3, 2], // Miércoles
+  [4, 3], // Jueves
+  [5, 4], // Viernes
+  [6, 5], // Sábado
+  [0, 6], // Domingo
+]);
+
+export function sortWeeklyTemplatesChronologically<
+  T extends { day_of_week: number; start_time_ar: string; end_time_ar: string },
+>(templates: T[]): T[] {
+  return [...templates].sort((a, b) => {
+    const dayDiff =
+      (WEEK_DAY_SORT_ORDER.get(a.day_of_week) ?? 99) -
+      (WEEK_DAY_SORT_ORDER.get(b.day_of_week) ?? 99);
+    if (dayDiff !== 0) return dayDiff;
+    return (
+      a.start_time_ar.localeCompare(b.start_time_ar) ||
+      a.end_time_ar.localeCompare(b.end_time_ar)
+    );
+  });
 }
 
 export function slugifySessionTitle(title: string): string {

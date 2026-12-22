@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import type { AdminSessionType } from "./AdminScheduleTabs";
 import {
   formatMoney,
+  getSessionMissingRequirements,
+  getSessionPreviewTributeText,
   isPlaceholderText,
   isSessionReadyToPublish,
   isThroneProfileOnlyUrl,
@@ -68,7 +70,8 @@ export function AdminSessionsPanel({
       requireThroneTribute: st.require_throne_tribute !== 0,
       throneItemName: isPlaceholderText(st.throne_item_name) ? "" : st.throne_item_name,
       throneItemUrl: isThroneProfileOnlyUrl(st.throne_item_url) ? "" : st.throne_item_url,
-      expectedAmount: (st.expected_amount_minor / 100).toFixed(2),
+      expectedAmount:
+        st.expected_amount_minor > 0 ? (st.expected_amount_minor / 100).toFixed(2) : "",
       expectedCurrency: st.expected_currency || "EUR",
       bufferMinutes: st.buffer_minutes,
       minNoticeHours: st.min_notice_hours,
@@ -99,7 +102,7 @@ export function AdminSessionsPanel({
           throneItemUrl: form.requireThroneTribute ? form.throneItemUrl : "",
           expectedAmountMinor: form.requireThroneTribute ? amountMinor : 100,
           expectedCurrency: form.expectedCurrency,
-          isActive: form.isActive,
+          isActive: form.isActive && canActivateForm,
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
@@ -124,7 +127,7 @@ export function AdminSessionsPanel({
     if (nextActive && !isSessionReadyToPublish(st)) {
       loadForEdit(st);
       onFeedback(
-        `Antes de activar «${st.title}», completá la descripción real y el enlace exacto del artículo en Throne.`
+        `Antes de activar «${st.title}», completá: ${getSessionMissingRequirements(st).join(", ")}.`
       );
       return;
     }
@@ -170,6 +173,21 @@ export function AdminSessionsPanel({
   const previewAmountMinor = Math.round(
     (Number(form.expectedAmount.replace(",", ".")) || 0) * 100
   );
+  const formMissingReasons = getSessionMissingRequirements({
+    description: form.description,
+    require_throne_tribute: form.requireThroneTribute ? 1 : 0,
+    throne_item_name: form.throneItemName,
+    throne_item_url: form.throneItemUrl,
+    expected_amount_minor: previewAmountMinor,
+  });
+  const canActivateForm = formMissingReasons.length === 0;
+  const missingPreviewAmount =
+    form.requireThroneTribute && (!Number.isFinite(previewAmountMinor) || previewAmountMinor <= 0);
+  const previewTributeText = getSessionPreviewTributeText({
+    requireThroneTribute: form.requireThroneTribute,
+    amountMinor: previewAmountMinor,
+    currency: form.expectedCurrency,
+  });
 
   return (
     <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
@@ -195,12 +213,12 @@ export function AdminSessionsPanel({
               const missingDesc = isPlaceholderText(st.description);
               const missingItemName = needsThrone && isPlaceholderText(st.throne_item_name);
               const profileOnlyUrl = needsThrone && isThroneProfileOnlyUrl(st.throne_item_url);
-              const ready = isSessionReadyToPublish(st);
+              const missingAmount =
+                needsThrone &&
+                !(Number.isFinite(st.expected_amount_minor) && st.expected_amount_minor > 0);
+              const missingReasons = getSessionMissingRequirements(st);
+              const ready = missingReasons.length === 0;
               const isActive = st.is_active === 1;
-              const missingReasons: string[] = [];
-              if (missingDesc) missingReasons.push("descripción real");
-              if (missingItemName) missingReasons.push("nombre exacto del artículo en Throne");
-              if (profileOnlyUrl) missingReasons.push("enlace exacto del artículo (/item/…)");
 
               return (
                 <li key={st.id} className="space-y-3 py-5">
@@ -210,9 +228,11 @@ export function AdminSessionsPanel({
                       <p className="text-sm text-mist">
                         {st.duration_minutes} minutos ·{" "}
                         {needsThrone
-                          ? missingItemName || profileOnlyUrl
-                            ? `Importe de referencia: ${formatMoney(st.expected_amount_minor, st.expected_currency)} (sin artículo confirmado)`
-                            : `Tributo Throne: ${formatMoney(st.expected_amount_minor, st.expected_currency)}`
+                          ? missingAmount
+                            ? "Falta indicar el importe del tributo"
+                            : missingItemName || profileOnlyUrl
+                              ? `Importe de referencia: ${formatMoney(st.expected_amount_minor, st.expected_currency)} (sin artículo confirmado)`
+                              : `Tributo Throne: ${formatMoney(st.expected_amount_minor, st.expected_currency)}`
                           : "Sin tributo automático por Throne"}
                       </p>
                     </div>
@@ -501,15 +521,30 @@ export function AdminSessionsPanel({
             </div>
           </details>
 
-          <label className="flex min-h-[44px] items-center gap-3 text-sm text-ivory">
-            <input
-              type="checkbox"
-              checked={form.isActive}
-              onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-              className="h-5 w-5 accent-[#c91858]"
-            />
-            <span>Dejar esta sesión activa al guardar</span>
-          </label>
+          <div className="space-y-2">
+            <label className="flex min-h-[44px] items-center gap-3 text-sm text-ivory">
+              <input
+                type="checkbox"
+                checked={form.isActive && canActivateForm}
+                disabled={!canActivateForm}
+                onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
+                className="h-5 w-5 accent-[#c91858] disabled:opacity-40"
+              />
+              <span className={!canActivateForm ? "text-mist" : "text-ivory"}>
+                Dejar esta sesión activa al guardar
+              </span>
+            </label>
+            {!canActivateForm && (
+              <div className="border-l-2 border-[#f87171] pl-3 text-sm text-[#fca5a5]">
+                <p className="font-medium">Para activar la sesión falta:</p>
+                <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs">
+                  {formMissingReasons.map((reason) => (
+                    <li key={reason}>{reason}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Vista previa de lo que verá el cliente */}
@@ -518,11 +553,8 @@ export function AdminSessionsPanel({
           <p className="mt-1 font-display text-2xl text-ivory">
             {form.title.trim() || "Nombre de la sesión"}
           </p>
-          <p className="text-mist">
-            {form.durationMinutes || 30} min ·{" "}
-            {form.requireThroneTribute && previewAmountMinor > 0
-              ? `Tributo: ${formatMoney(previewAmountMinor, form.expectedCurrency)}`
-              : "Coordinación sin tributo automático"}
+          <p className={missingPreviewAmount ? "text-[#fca5a5]" : "text-mist"}>
+            {form.durationMinutes || 30} min · {previewTributeText}
           </p>
           {form.description.trim() && (
             <p className="mt-1.5 text-ivory/90">{form.description.trim()}</p>

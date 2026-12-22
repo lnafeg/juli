@@ -4,6 +4,7 @@ import React, { useState } from "react";
 import { Minus, Plus, Trash2 } from "lucide-react";
 import type { AdminSessionType, AdminTemplate } from "./AdminScheduleTabs";
 import type { AdminHostSettings } from "./AdminTravelCard";
+import { sortWeeklyTemplatesChronologically } from "@/lib/admin-labels";
 
 const WEEK_DAYS_ORDERED = [
   { dow: 1, name: "Lunes" },
@@ -38,8 +39,9 @@ export function AdminWeeklyFallback({
   const [confirmEnable, setConfirmEnable] = useState(false);
 
   const weeklyEnabled = Boolean(hostSettings.weeklyTemplatesEnabled);
+  const sortedTemplates = sortWeeklyTemplatesChronologically(templates);
   const sessionTemplates = activeSession
-    ? templates.filter((t) => t.session_type_id === activeSession.id)
+    ? sortedTemplates.filter((t) => t.session_type_id === activeSession.id)
     : [];
 
   const applyMasterToggle = async (next: boolean) => {
@@ -160,11 +162,11 @@ export function AdminWeeklyFallback({
           <p id="weekly-confirm-title" className="font-medium text-gold">
             Revisá qué se publicaría antes de encender el horario fijo
           </p>
-          {templates.length === 0 ? (
+          {sortedTemplates.length === 0 ? (
             <p className="text-mist">No hay horarios fijos cargados todavía.</p>
           ) : (
             <ul className="space-y-1 text-xs text-ivory">
-              {templates.map((t) => {
+              {sortedTemplates.map((t) => {
                 const dayName = WEEK_DAYS_ORDERED.find((d) => d.dow === t.day_of_week)?.name || "Día";
                 return (
                   <li key={t.id}>
@@ -175,8 +177,9 @@ export function AdminWeeklyFallback({
             </ul>
           )}
           <p className="text-xs text-mist">
-            Si alguno no corresponde, eliminalo abajo antes de encender. Total: {templates.length}{" "}
-            franja(s) repetida(s).
+            Si alguno no corresponde, eliminalo abajo antes de encender. Total:{" "}
+            {sortedTemplates.length}{" "}
+            {sortedTemplates.length === 1 ? "franja repetida" : "franjas repetidas"}.
           </p>
           <div className="flex flex-wrap gap-3">
             <button

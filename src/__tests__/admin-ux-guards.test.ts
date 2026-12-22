@@ -3,6 +3,12 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatActivityEntry } from "../lib/admin-activity";
+import {
+  getSessionMissingRequirements,
+  getSessionPreviewTributeText,
+  isSessionReadyToPublish,
+  sortWeeklyTemplatesChronologically,
+} from "../lib/admin-labels";
 import { createDateException, getAdminOverview, updateHostSettings, upsertSessionType } from "../server/admin";
 import { claimAdminInvitation, createAdminInvitation, revokeAdminTarget, type GoogleVerifier } from "../server/admin-auth";
 import { claimOwnerBootstrap } from "../server/admin-bootstrap";
@@ -417,5 +423,82 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
       .bind(manual.bookingId)
       .first<{ slot_start_utc: string }>();
     expect(bookingRow?.slot_start_utc).toBe("2027-01-10T17:00:00.000Z");
+  });
+
+  it("exige importe en vista previa y checklist de activación, ordena franjas y deja un solo skip-link", () => {
+    // P1: Preview text when Throne tribute is required vs optional
+    expect(
+      getSessionPreviewTributeText({
+        requireThroneTribute: true,
+        amountMinor: 0,
+        currency: "EUR",
+      })
+    ).toBe("Falta indicar el importe del tributo");
+    expect(
+      getSessionPreviewTributeText({
+        requireThroneTribute: true,
+        amountMinor: 3085,
+        currency: "EUR",
+      })
+    ).toBe("Tributo: 30,85 €");
+    expect(
+      getSessionPreviewTributeText({
+        requireThroneTribute: false,
+        amountMinor: 0,
+        currency: "EUR",
+      })
+    ).toBe("Coordinación sin tributo automático");
+
+    // P1: Checklist and readiness include missing amount when Throne is required
+    const missing = getSessionMissingRequirements({
+      description: "Sesión real de 30 min.",
+      require_throne_tribute: 1,
+      throne_item_name: "In1tial",
+      throne_item_url: "https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6",
+      expected_amount_minor: 0,
+    });
+    expect(missing).toContain("importe exacto del tributo");
+    expect(
+      isSessionReadyToPublish({
+        description: "Sesión real de 30 min.",
+        require_throne_tribute: 1,
+        throne_item_name: "In1tial",
+        throne_item_url: "https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6",
+        expected_amount_minor: 0,
+      })
+    ).toBe(false);
+
+    // P2: Chronological sorting Mon -> Sun, then start_time_ar
+    const sorted = sortWeeklyTemplatesChronologically([
+      { id: "sun", day_of_week: 0, start_time_ar: "10:00", end_time_ar: "12:00" },
+      { id: "mon_pm", day_of_week: 1, start_time_ar: "18:00", end_time_ar: "21:00" },
+      { id: "sat", day_of_week: 6, start_time_ar: "16:00", end_time_ar: "19:00" },
+      { id: "mon_am", day_of_week: 1, start_time_ar: "09:00", end_time_ar: "11:00" },
+    ]);
+    expect(sorted.map((s) => s.id)).toEqual(["mon_am", "mon_pm", "sat", "sun"]);
+
+    // P2: Single skip-link (only in RootLayout, not duplicated in AdminDashboard)
+    const dashboardSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminDashboard.tsx"),
+      "utf8"
+    );
+    const layoutSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/app/layout.tsx"),
+      "utf8"
+    );
+    const weeklySrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminWeeklyFallback.tsx"),
+      "utf8"
+    );
+    const accessSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminAccessPanel.tsx"),
+      "utf8"
+    );
+    expect(layoutSrc).toContain("Saltar al contenido principal");
+    expect(dashboardSrc).not.toContain("Saltar al contenido principal");
+    expect(dashboardSrc).toContain('id="contenido-principal"');
+    expect(weeklySrc).not.toContain("franja(s) repetida(s)");
+    expect(accessSrc).not.toContain("sesión(es) activa(s)");
+    expect(accessSrc.toLowerCase()).not.toContain("hash");
   });
 });
