@@ -29,6 +29,7 @@ export interface CreateManualClientInput {
   currency?: string;
   paymentOrigin?: string;
   mode: "credit" | "appointment";
+  initialPaid?: boolean;
   note?: string;
   appointment?: {
     sessionTypeId: string;
@@ -103,6 +104,19 @@ export async function createManualClientWithPayment(
          WHERE id = ?`
       )
       .bind(alias, telegram, timezone, limitsNotes, limitsNotes, nowIso, userId)
+      .run();
+  }
+
+  if (input.initialPaid) {
+    await db
+      .prepare(
+        `UPDATE users
+         SET initial_paid_at = COALESCE(initial_paid_at, ?),
+             initial_paid_note = CASE WHEN initial_paid_note = '' THEN ? ELSE initial_paid_note END,
+             updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(nowIso, note || "Marcado al registrar cliente", nowIso, userId)
       .run();
   }
 
@@ -320,11 +334,61 @@ export async function consumeClientClaimToken(
   return { ok: true, userId: row.user_id, ...session };
 }
 
+export async function setClientInitialPaid(
+  db: DbLike,
+  params: {
+    userId: string;
+    paid: boolean;
+    note?: string;
+    adminEmail: string;
+    nowIso?: string;
+  }
+): Promise<
+  | { ok: true; userId: string; initialPaidAt: string | null }
+  | { ok: false; statusCode: 400 | 404; error: string }
+> {
+  const cleanUserId = (params.userId || "").trim();
+  if (!cleanUserId) {
+    return { ok: false, statusCode: 400, error: "Falta el ID del cliente." };
+  }
+  const existing = await db
+    .prepare("SELECT id FROM users WHERE id = ?")
+    .bind(cleanUserId)
+    .first<{ id: string }>();
+  if (!existing) {
+    return { ok: false, statusCode: 404, error: "Cliente no encontrado." };
+  }
+
+  const nowIso = params.nowIso ?? new Date().toISOString();
+  const nextPaidAt = params.paid ? nowIso : null;
+  const nextNote = params.paid ? sanitizeShortText(params.note, 200) : "";
+
+  await db
+    .prepare(
+      `UPDATE users
+       SET initial_paid_at = ?, initial_paid_note = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(nextPaidAt, nextNote, nowIso, cleanUserId)
+    .run();
+
+  await recordAdminAudit(db, {
+    adminEmail: params.adminEmail,
+    action: "set_initial_paid",
+    targetType: "user",
+    targetId: cleanUserId,
+    details: { paid: params.paid },
+    nowIso,
+  });
+
+  return { ok: true, userId: cleanUserId, initialPaidAt: nextPaidAt };
+}
+
 export async function listManualClientsAndAudit(db: DbLike) {
   const [clients, payments, audit] = await Promise.all([
     db
       .prepare(
-        `SELECT id, alias, email, telegram_handle, timezone, created_at
+        `SELECT id, alias, email, telegram_handle, timezone, initial_paid_at, initial_paid_note, created_at
          FROM users
          ORDER BY created_at DESC
          LIMIT 50`

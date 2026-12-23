@@ -172,5 +172,7 @@ export interface UserProfileDTO {
   limitsNotes: string;
   passkeyCount: number;
   hasVerifiedPayment: boolean;
+  initialPaid: boolean;
+  initialPaidAt: string | null;
   createdAt: string;
 }

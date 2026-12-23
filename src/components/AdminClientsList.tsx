@@ -3,32 +3,37 @@
 import React, { useMemo, useState } from "react";
 import type { AdminClientRow, AdminManualPaymentRow } from "./AdminManualClients";
 
-type ClientStateFilter = "all" | "no_payment" | "paid_external" | "with_appointment";
+type ClientStateFilter = "all" | "initial_paid" | "no_payment" | "paid_external" | "with_appointment";
 
-function getClientState(pays: AdminManualPaymentRow[]): {
+function getClientState(c: AdminClientRow, pays: AdminManualPaymentRow[]): {
   key: Exclude<ClientStateFilter, "all">;
   label: string;
 } {
-  if (pays.length === 0) {
+  if (pays.length === 0 && !c.initial_paid_at) {
     return { key: "no_payment", label: "Sin pago todavía" };
   }
   const hasAppointment = pays.some((p) => Boolean(p.booking_id) || Boolean(p.redeemed_at) || p.is_credit === 0);
   if (hasAppointment) {
     return { key: "with_appointment", label: "Con cita" };
   }
-  return { key: "paid_external", label: "Pagó fuera del sistema" };
+  if (pays.length > 0) {
+    return { key: "paid_external", label: "Pagó fuera del sistema" };
+  }
+  return { key: "initial_paid", label: "In1tial pagado" };
 }
 
 interface AdminClientsListProps {
   clients: AdminClientRow[];
   manualPayments: AdminManualPaymentRow[];
   onRegenerateClaim: (userId: string) => Promise<void>;
+  onToggleInitialPaid: (userId: string, paid: boolean) => Promise<void>;
 }
 
 export function AdminClientsList({
   clients,
   manualPayments,
   onRegenerateClaim,
+  onToggleInitialPaid,
 }: AdminClientsListProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ClientStateFilter>("all");
@@ -37,7 +42,7 @@ export function AdminClientsList({
     () =>
       clients.map((c) => {
         const pays = manualPayments.filter((p) => p.user_id === c.id);
-        return { client: c, pays, state: getClientState(pays) };
+        return { client: c, pays, state: getClientState(c, pays) };
       }),
     [clients, manualPayments]
   );
@@ -45,6 +50,7 @@ export function AdminClientsList({
   const counts = useMemo(
     () => ({
       all: enriched.length,
+      initial_paid: enriched.filter((x) => Boolean(x.client.initial_paid_at)).length,
       no_payment: enriched.filter((x) => x.state.key === "no_payment").length,
       paid_external: enriched.filter((x) => x.state.key === "paid_external").length,
       with_appointment: enriched.filter((x) => x.state.key === "with_appointment").length,
@@ -55,7 +61,8 @@ export function AdminClientsList({
   const filteredClients = useMemo(() => {
     const q = search.trim().toLowerCase();
     return enriched.filter(({ client: c, state }) => {
-      if (filter !== "all" && state.key !== filter) return false;
+      if (filter === "initial_paid" && !c.initial_paid_at) return false;
+      if (filter !== "all" && filter !== "initial_paid" && state.key !== filter) return false;
       if (!q) return true;
       return (
         c.alias.toLowerCase().includes(q) ||
@@ -67,6 +74,7 @@ export function AdminClientsList({
 
   const filterChips: Array<{ id: ClientStateFilter; label: string; count: number }> = [
     { id: "all", label: "Todos", count: counts.all },
+    { id: "initial_paid", label: "In1tial pagado", count: counts.initial_paid },
     { id: "no_payment", label: "Sin pago todavía", count: counts.no_payment },
     { id: "paid_external", label: "Pagó fuera del sistema", count: counts.paid_external },
     { id: "with_appointment", label: "Con cita", count: counts.with_appointment },
@@ -133,6 +141,11 @@ export function AdminClientsList({
                     {c.telegram_handle && (
                       <span className="font-mono text-xs text-gold">{c.telegram_handle}</span>
                     )}
+                    {Boolean(c.initial_paid_at) && (
+                      <span className="border border-gold bg-elevated px-2 py-0.5 text-xs font-medium text-gold">
+                        In1tial pagado
+                      </span>
+                    )}
                     <span
                       className={`border px-2 py-0.5 text-xs ${
                         state.key === "with_appointment"
@@ -151,13 +164,26 @@ export function AdminClientsList({
                     {origins.length > 0 ? ` (${origins.join(", ")})` : ""}
                   </p>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onRegenerateClaim(c.id)}
-                  className="min-h-[44px] border hairline-gold px-4 text-xs font-medium text-gold hover:bg-elevated"
-                >
-                  Nuevo enlace
-                </button>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => onToggleInitialPaid(c.id, !c.initial_paid_at)}
+                    className={`min-h-[44px] border px-3.5 text-xs font-medium ${
+                      c.initial_paid_at
+                        ? "hairline-subtle text-mist hover:border-ivory/40 hover:text-ivory"
+                        : "border-gold text-gold hover:bg-elevated"
+                    }`}
+                  >
+                    {c.initial_paid_at ? "Quitar In1tial" : "Marcar In1tial pagado"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onRegenerateClaim(c.id)}
+                    className="min-h-[44px] border hairline-subtle px-4 text-xs font-medium text-ivory hover:border-gold hover:text-gold"
+                  >
+                    Nuevo enlace
+                  </button>
+                </div>
               </li>
             );
           })}

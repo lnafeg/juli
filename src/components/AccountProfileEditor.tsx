@@ -29,6 +29,7 @@ interface AccountProfileEditorProps {
   timezone: string;
   limitsNotes: string;
   hasVerifiedPayment: boolean;
+  initialPaid?: boolean;
   bookings: LinkedBookingDTO[];
   manualPayments: ManualPaymentDTO[];
   busy: boolean;
@@ -48,6 +49,7 @@ export function AccountProfileEditor({
   timezone,
   limitsNotes,
   hasVerifiedPayment,
+  initialPaid = false,
   bookings,
   manualPayments,
   busy,
@@ -60,6 +62,14 @@ export function AccountProfileEditor({
 
   return (
     <div className="mt-8 space-y-8">
+      {initialPaid ? (
+        <div className="border border-gold bg-elevated px-4 py-3 text-xs leading-relaxed text-ivory">
+          <strong className="text-gold">In1tial pagado.</strong> No hace falta volver a pagarlo
+          para reservar en los días que abra (solo se cobra el artículo propio de la sesión si
+          tiene tarifa).
+        </div>
+      ) : null}
+
       <div
         className={`border px-4 py-3 text-xs leading-relaxed ${
           hasVerifiedPayment

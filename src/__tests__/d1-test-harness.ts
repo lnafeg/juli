@@ -98,6 +98,10 @@ export class TestD1Database implements DbLike {
       path.resolve(process.cwd(), "migrations/0010_automation_checks.sql"),
       "utf8"
     );
+    const m11 = fs.readFileSync(
+      path.resolve(process.cwd(), "migrations/0011_initial_paid_flag.sql"),
+      "utf8"
+    );
     this.sqlite.exec(m1);
     this.sqlite.exec(m2);
     this.sqlite.exec(m3);
@@ -108,6 +112,7 @@ export class TestD1Database implements DbLike {
     this.sqlite.exec(m8);
     this.sqlite.exec(m9);
     this.sqlite.exec(m10);
+    this.sqlite.exec(m11);
   }
 
   prepare(query: string): DbPreparedStatement {
