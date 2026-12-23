@@ -88,9 +88,9 @@ export function AccountAuthForms({
         <div className="mt-5 flex items-start gap-2.5 border hairline-gold/50 bg-void/90 px-4 py-3 text-xs leading-relaxed text-mist">
           <Info className="mt-0.5 h-4 w-4 shrink-0 text-gold" />
           <p>
-            El acceso por correo electrónico todavía no está habilitado en este entorno. Podés
-            entrar o crear tu cuenta únicamente con <strong className="text-ivory">huella / Face ID</strong>{" "}
-            desde tu dispositivo.
+            Por ahora la cuenta se crea y se entra con{" "}
+            <strong className="text-ivory">huella / Face ID</strong> en este dispositivo, sin acceso
+            por correo.
           </p>
         </div>
       )}
@@ -101,7 +101,7 @@ export function AccountAuthForms({
             <h2 className="font-display text-2xl text-ivory">Entrar a tu cuenta</h2>
             <p className="mt-1.5 text-xs leading-relaxed text-mist">
               {emailEnabled
-                ? "No necesitás contraseña: te enviamos un enlace temporal a tu email o podés entrar con la huella / Face ID de tu dispositivo."
+                ? "Entrá con tu email o con la huella / Face ID de tu dispositivo."
                 : "Entrá sin contraseña usando la huella, Face ID o PIN que activaste en este dispositivo."}
             </p>
           </div>
@@ -132,7 +132,7 @@ export function AccountAuthForms({
                 className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
               >
                 <LogIn className="h-4 w-4" />
-                <span>Enviar enlace a mi email</span>
+                <span>Continuar con mi email</span>
               </button>
             )}
             <button
@@ -256,8 +256,8 @@ export function AccountAuthForms({
           </div>
           <p className="text-[11px] leading-relaxed text-mist">
             {emailEnabled
-              ? "Si creás tu cuenta con email, hace falta completarlo. Si elegís huella / Face ID, el email es opcional, aunque sin él no vas a poder recuperarla si perdés el dispositivo."
-              : "Para crear tu cuenta con huella / Face ID el email es opcional. Tené en cuenta que sin recuperación por correo, si perdés tu dispositivo no vas a poder restaurar el acceso."}
+              ? "Si elegís huella / Face ID, el email es opcional."
+              : "La cuenta se crea y se entra con huella / Face ID en este dispositivo, sin acceso ni recuperación por correo: si perdés este dispositivo, no vas a poder volver a entrar a esa cuenta."}
           </p>
         </form>
       )}
@@ -373,7 +373,7 @@ export function AccountAuthForms({
                 className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63] disabled:opacity-60"
               >
                 <Mail className="h-4 w-4" />
-                <span>Enviar enlace a mi email</span>
+                <span>Continuar con mi email</span>
               </button>
             )}
             <button

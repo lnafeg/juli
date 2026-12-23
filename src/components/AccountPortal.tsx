@@ -152,8 +152,8 @@ export function AccountPortal() {
         body: JSON.stringify({ email: loginEmail, turnstileToken }),
       });
       const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
-      if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace.");
-      else setMessage(json.message || "Revisá tu correo para iniciar sesión.");
+      if (!res.ok || !json.ok) setError(json.error || "No se pudo iniciar sesión por correo.");
+      else setMessage(json.message || "Listo.");
     } catch {
       setError("Error de red al solicitar acceso.");
     } finally {
@@ -242,7 +242,7 @@ export function AccountPortal() {
       });
       const json = (await res.json()) as { ok?: boolean; message?: string; error?: string };
       if (!res.ok || !json.ok) setError(json.error || "No se pudo crear la cuenta.");
-      else setMessage(json.message || "Revisá tu correo: te enviamos un enlace para confirmar tu cuenta.");
+      else setMessage(json.message || "Cuenta creada.");
     } catch {
       setError("Error de red al crear tu cuenta.");
     } finally {
@@ -277,10 +277,10 @@ export function AccountPortal() {
         }),
       });
       const json = (await res.json()) as { ok?: boolean; error?: string };
-      if (!res.ok || !json.ok) setError(json.error || "No se pudo enviar el enlace de acceso.");
-      else setMessage("Revisá tu correo: te enviamos un enlace de un solo uso (válido por 15 minutos).");
+      if (!res.ok || !json.ok) setError(json.error || "Por ahora el acceso funciona con huella / Face ID.");
+      else setMessage("Listo.");
     } catch {
-      setError("Error de red al solicitar el enlace de acceso.");
+      setError("Error de red al activar el acceso.");
     } finally {
       setBusy(false);
     }

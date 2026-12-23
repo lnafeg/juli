@@ -125,17 +125,22 @@ export function AdminInviteClaim() {
     const mountGoogle = () => {
       const el = document.getElementById("google-admin-btn");
       if (!el || !window.google?.accounts?.id) return;
+      el.innerHTML = "";
       window.google.accounts.id.initialize({
         client_id: googleClientId,
         callback: (resp) => {
           if (resp.credential) void claimWithGoogle(resp.credential);
         },
       });
+      const availableWidth = Math.floor(el.parentElement?.getBoundingClientRect().width || el.clientWidth || 280);
+      const btnWidth = Math.max(200, Math.min(360, availableWidth - 2));
       window.google.accounts.id.renderButton(el, {
         theme: "filled_black",
         size: "large",
+        shape: "rectangular",
+        logo_alignment: "left",
         text: "continue_with",
-        width: 320,
+        width: btnWidth,
       });
     };
     const existing = document.querySelector('script[data-google-gsi="1"]');
@@ -241,7 +246,13 @@ export function AdminInviteClaim() {
           {googleEnabled && (
             <div className="space-y-3 border-b hairline-subtle pb-6">
               <p className="text-xs text-mist">Opción recomendada (un toque):</p>
-              <div id="google-admin-btn" className="min-h-[44px]" />
+              <div className="w-full overflow-hidden bg-[#131314]">
+                <div
+                  id="google-admin-btn"
+                  className="min-h-[44px] w-full max-w-full overflow-hidden"
+                  style={{ colorScheme: "dark" }}
+                />
+              </div>
             </div>
           )}
 
@@ -291,9 +302,8 @@ export function AdminInviteClaim() {
             </form>
           ) : !googleEnabled ? (
             <p className="text-xs leading-relaxed text-mist">
-              No hay ningún método de verificación activo todavía en este entorno para completar
-              el alta por invitación. Avisá al propietario para habilitar Google o el correo de
-              verificación.
+              No hay ningún método de verificación activo para completar el alta por invitación.
+              Avisá al propietario para habilitar Google.
             </p>
           ) : null}
         </div>

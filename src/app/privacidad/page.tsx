@@ -34,9 +34,11 @@ export default function PrivacyPage() {
         <section className="border hairline-subtle bg-surface p-6">
           <h2 className="text-base font-semibold text-ivory">Seguridad y confidencialidad de agenda</h2>
           <p className="mt-2">
-            Los códigos de reserva, enlaces a tu correo, enlaces de reclamación y tokens de sesión se
-            almacenan únicamente como hashes criptográficos (SHA-256). El calendario público nunca
-            expone identidades ni datos de otras personas que hayan reservado una franja.
+            Los códigos de reserva, enlaces de reclamación y tokens de sesión se almacenan
+            únicamente como hashes criptográficos (SHA-256). Por ahora tu cuenta se crea y se
+            entra con huella / Face ID en tu dispositivo, sin acceso por correo. El calendario
+            público nunca expone identidades ni datos de otras personas que hayan reservado una
+            franja.
           </p>
         </section>
 

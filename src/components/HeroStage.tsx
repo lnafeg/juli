@@ -110,7 +110,7 @@ export function HeroStage({ ready }: HeroStageProps) {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-xs font-medium uppercase tracking-[0.16em] text-gold">
-                  Tributo inicial — {SITE_CONFIG.initialTributeItemName}
+                  {`Tributo inicial — ${SITE_CONFIG.initialTributeItemName}`}
                 </p>
                 <p className="mt-1 flex flex-wrap items-baseline gap-2.5 text-ivory">
                   <span className="font-display text-3xl font-semibold tabular-nums">
@@ -143,17 +143,19 @@ export function HeroStage({ ready }: HeroStageProps) {
             <p className="mt-2.5 text-xs leading-relaxed text-mist">
               {estimate ? (
                 <>
-                  Monto aprox. según tu moneda. En Throne el{" "}
-                  <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong> vale{" "}
-                  <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong> y ahí se
-                  procesa el cobro.
+                  {"Monto aprox. según tu moneda. En Throne el "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong>
+                  {" vale "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong>
+                  {" y ahí se procesa el cobro."}
                 </>
               ) : (
                 <>
-                  El{" "}
-                  <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong> vale{" "}
-                  <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong> en
-                  Throne. Cambiá la moneda para ver el aprox.
+                  {"El "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeItemName}</strong>
+                  {" vale "}
+                  <strong className="text-ivory">{SITE_CONFIG.initialTributeLabel}</strong>
+                  {" en Throne. Cambiá la moneda para ver el aprox."}
                 </>
               )}
             </p>

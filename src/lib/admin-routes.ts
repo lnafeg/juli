@@ -19,6 +19,17 @@ export const ADMIN_TAB_PATHS: Record<AdminTabId, string> = {
   tutorial: "/admin/tutorial/",
 };
 
+export const ADMIN_TAB_TITLES: Record<AdminTabId, string> = {
+  today: "Hoy",
+  setup: "Configuración",
+  sessions: "Sesiones y tributo",
+  agenda: "Agenda",
+  bookings: "Reservas",
+  clients: "Clientes",
+  access: "Accesos",
+  tutorial: "Tutorial",
+};
+
 const LEGACY_TAB_MAP: Record<string, AdminTabId> = {
   today: "today",
   hoy: "today",

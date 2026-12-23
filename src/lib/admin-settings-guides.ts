@@ -20,6 +20,6 @@ export const INTEGRATION_GUIDES: readonly IntegrationGuide[] = [
   {
     id: "email",
     title: "Correo automático",
-    summary: "Envía enlaces de acceso por correo cuando tengas dominio propio.",
+    summary: "Por ahora no está conectado (sin acceso por correo).",
   },
 ];

@@ -49,13 +49,13 @@ export function FinalDecree() {
               <CrownMonogram className="h-7 w-7" />
               <div>
                 <p className="font-display text-lg text-ivory">
-                  {SITE_CONFIG.brandName} ({SITE_CONFIG.handle}) ·{" "}
+                  {`${SITE_CONFIG.brandName} (${SITE_CONFIG.handle}) · `}
                   <span className="text-xs uppercase tracking-[0.18em] text-gold">
                     {SITE_CONFIG.signature}
                   </span>
                 </p>
                 <p className="text-xs text-mist">
-                  +18 — {SITE_CONFIG.adultNotice} Contenido para adultos que consienten.
+                  {`+18 — ${SITE_CONFIG.adultNotice} Contenido para adultos que consienten.`}
                 </p>
               </div>
             </div>
