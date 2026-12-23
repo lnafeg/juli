@@ -245,6 +245,21 @@ export function AdminManualClients({
     }
   };
 
+  const handleMergeClients = async (sourceUserId: string, targetUserId: string) => {
+    const res = await fetch("/api/admin/clients/merge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceUserId, targetUserId }),
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (res.ok && json.ok) {
+      onFeedback("Fichas vinculadas y fusionadas conservando historial, pagos e In1tial.");
+      await onRefresh();
+    } else {
+      onFeedback(json.error || "No se pudieron vincular las fichas.");
+    }
+  };
+
   const copyClaim = async () => {
     if (!generatedClaimUrl) return;
     try {
@@ -571,6 +586,7 @@ export function AdminManualClients({
           manualPayments={manualPayments}
           onRegenerateClaim={handleRegenerateClaim}
           onToggleInitialPaid={handleToggleInitialPaid}
+          onMergeClients={handleMergeClients}
         />
       </div>
     </div>

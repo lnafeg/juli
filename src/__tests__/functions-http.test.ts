@@ -40,7 +40,7 @@ describe("Cierre HTTP de Cloudflare Pages Functions (cabeceras, códigos y guard
 
     await db
       .prepare(
-        "UPDATE session_types SET throne_item_name = 'Videollamada Test', is_active = 1 WHERE id = 'st_videocall_intro'"
+        "UPDATE session_types SET throne_item_name = 'In1tial', is_active = 1 WHERE id = 'st_videocall_intro'"
       )
       .run();
 
@@ -168,7 +168,7 @@ describe("Cierre HTTP de Cloudflare Pages Functions (cabeceras, códigos y guard
       event_type: "gift_purchased",
       data: {
         message: `Confirmación ${bookJson.booking.bookingCode}`,
-        item_name: "Videollamada Test",
+        item_name: "In1tial",
         price: 3000,
         currency: "EUR",
       },
