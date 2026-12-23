@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "goddess-juli",
+  "compatibility_date": "2025-05-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "pages_build_output_dir": "out",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "goddess-juli-db-preview",
+      "database_id": "e314191a-da42-4a28-852a-8a5a0d24ea26",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

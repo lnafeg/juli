@@ -1,0 +1,76 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-void: #09080a;
+  --bg-surface: #121015;
+  --bg-elevated: #1b1720;
+  --ink-primary: #f6f1ec;
+  --ink-secondary: #cbc2ce;
+  --accent-crimson: #c91858;
+  --accent-crimson-bright: #ff2d78;
+  --accent-crimson-deep: #7a0f37;
+  --accent-gold: #dcb97e;
+  --accent-gold-muted: rgba(220, 185, 126, 0.34);
+  --border-hairline: rgba(246, 241, 236, 0.12);
+  --border-strong: rgba(246, 241, 236, 0.24);
+}
+
+[hidden] {
+  display: none !important;
+}
+
+html {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  scroll-behavior: smooth;
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--bg-void);
+  color: var(--ink-primary);
+  font-family: var(--font-sans), system-ui, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: rgba(201, 24, 88, 0.42);
+  color: #ffffff;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 3px;
+}
+
+.velvet-backdrop {
+  background-image:
+    radial-gradient(
+      60% 45% at 78% 12%,
+      rgba(201, 24, 88, 0.12) 0%,
+      rgba(9, 8, 10, 0) 68%
+    ),
+    radial-gradient(
+      40% 35% at 15% 65%,
+      rgba(220, 185, 126, 0.06) 0%,
+      rgba(9, 8, 10, 0) 70%
+    );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+.hairline-gold {
+  border-color: var(--accent-gold-muted);
+}
+
+.hairline-subtle {
+  border-color: var(--border-hairline);
+}
