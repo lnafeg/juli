@@ -20,59 +20,43 @@ interface TutorialStep {
 const TUTORIAL_STEPS: readonly TutorialStep[] = [
   {
     number: 1,
-    title: "Entrar a tu panel",
-    routeLabel: "/admin/",
+    title: "Entrar y revisar lo pendiente",
+    routeLabel: "/admin/hoy/",
     tab: "today",
-    body: "Tocá «Continuar con Google» con tu cuenta autorizada. Si tenés un código de invitación, usá «Tengo un código de invitación».",
+    body: "En Hoy ves solo lo que requiere tu decisión ahora: pagos por revisar, tu próxima cita y acceso rápido para abrir fechas.",
     ctaLabel: "Ir a Hoy",
   },
   {
     number: 2,
-    title: "Configurar tus datos e integraciones",
-    routeLabel: ADMIN_TAB_PATHS.setup,
-    tab: "setup",
-    body: "Editá tu ubicación, zona horaria y aviso público. También tenés cada variable de Cloudflare con su estado y el tutorial paso a paso para conectar Throne, Telegram, correo o dominio propio.",
-    ctaLabel: "Abrir Configuración",
-  },
-  {
-    number: 3,
-    title: "Poner tus sesiones",
-    routeLabel: ADMIN_TAB_PATHS.sessions,
-    tab: "sessions",
-    body: "Cargá el nombre, la duración si querés fijarla, el precio y el enlace exacto del artículo en Throne. Si no hay precio ni duración cerrada, dejalo como atención a acordar tras el tributo.",
-    ctaLabel: "Ir a Sesiones y tributo",
-  },
-  {
-    number: 4,
-    title: "Liberar fechas",
+    title: "Crear tus sesiones y abrir fechas",
     routeLabel: ADMIN_TAB_PATHS.agenda,
     tab: "agenda",
-    body: "Tocá un día, elegí el horario, cuántas personas entran y la zona donde vas a estar ese día, y liberá la fecha. En la web solo aparece lo que vos liberes.",
+    body: "Todo está junto en Agenda: en «Mis sesiones» cargás el artículo de Throne (la duración es flexible, vos decidís cuánto dura) y en «Fechas abiertas» elegís el día y la hora.",
     ctaLabel: "Abrir Agenda",
   },
   {
-    number: 5,
-    title: "Revisar reservas y pagos",
+    number: 3,
+    title: "Confirmar pagos y reservas",
     routeLabel: ADMIN_TAB_PATHS.bookings,
     tab: "bookings",
-    body: "Cuando alguien tribute y mande comprobante por Telegram, confirmá, cancelá o marcá completada o no presentada. Hasta que Throne automático esté probado, la confirmación final la hacés vos.",
+    body: "Cuando alguien tribute y mande comprobante por Telegram, aprobás o cancelás acá. Cancelar o rechazar pide confirmación doble para evitar toques por error.",
     ctaLabel: "Ir a Reservas",
   },
   {
-    number: 6,
-    title: "Anotar a alguien que ya pagó fuera",
+    number: 4,
+    title: "Anotar pagos fuera del sistema",
     routeLabel: ADMIN_TAB_PATHS.clients,
     tab: "clients",
-    body: "Cargá el pago recibido fuera del sistema y elegí si le dejás una cita cerrada o saldo para que elija fecha después. También podés generarle un enlace de un solo uso para recuperar su cuenta.",
+    body: "Si alguien te pagó directo, registralo en Clientes con cita o saldo, y generá enlaces de recuperación si perdió su acceso.",
     ctaLabel: "Ir a Clientes",
   },
   {
-    number: 7,
-    title: "Cuidar tus accesos",
-    routeLabel: ADMIN_TAB_PATHS.access,
-    tab: "access",
-    body: "Revisá qué cuentas pueden entrar al panel y revocá cualquier acceso que no quieras mantener. No compartas tu acceso.",
-    ctaLabel: "Ir a Accesos",
+    number: 5,
+    title: "Ajustar tu zona, integraciones y accesos",
+    routeLabel: ADMIN_TAB_PATHS.setup,
+    tab: "setup",
+    body: "En Configuración cambiás tu zona habitual, revisás cada integración con su guía paso a paso (Throne, Telegram, Correo) y administrás quién puede entrar al panel.",
+    ctaLabel: "Abrir Configuración",
   },
 ];
 
@@ -120,7 +104,7 @@ export function AdminTutorialPanel({ onNavigate }: AdminTutorialPanelProps) {
       </ol>
 
       <section className="border-l-2 border-gold bg-surface/60 px-6 py-5">
-        <p className="text-xs uppercase tracking-[0.18em] text-gold">Paso 8 · Regla simple</p>
+        <p className="text-xs uppercase tracking-[0.18em] text-gold">Recordatorio</p>
         <h3 className="mt-1 font-display text-3xl text-ivory">
           Primero tributo en Throne, después Telegram con comprobante
         </h3>

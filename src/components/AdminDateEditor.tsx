@@ -5,6 +5,7 @@ import { Trash2 } from "lucide-react";
 import type { AdminBooking } from "./AdminDashboard";
 import type { AdminException, AdminSessionType } from "./AdminScheduleTabs";
 import type { AdminHostSettings } from "./AdminTravelCard";
+import { AdminConfirmButton } from "./AdminConfirmButton";
 import { TimezoneSelect } from "./TimezoneSelect";
 import {
   BOOKING_STATUS_LABELS,
@@ -69,7 +70,9 @@ export function AdminDateEditor({
   const effectiveLocationLabel = formatShortZoneLabel(exTz);
   const sessionInactive = activeSession ? activeSession.is_active === 0 : true;
   const sessionHasPlaceholder = activeSession ? !isSessionReadyToPublish(activeSession) : true;
-  const releaseBlocked = mode === "open" && (!activeSession || sessionInactive || sessionHasPlaceholder);
+  const invalidTimeRange = mode === "open" && Boolean(exStart && exEnd && exEnd <= exStart);
+  const releaseBlocked =
+    mode === "open" && (!activeSession || sessionInactive || sessionHasPlaceholder || invalidTimeRange);
 
   const activeBookingsCount = selectedDateBookings.filter(
     (b) => b.status === "confirmed" || b.status === "held" || b.status === "manual_review"
@@ -173,13 +176,11 @@ export function AdminDateEditor({
                   {b.status !== "cancelled" &&
                     b.status !== "completed" &&
                     b.status !== "expired" && (
-                      <button
-                        type="button"
-                        onClick={() => onBookingAction(b.id, "reject")}
-                        className="min-h-[44px] border border-[#f87171]/60 px-4 text-xs text-[#fca5a5] hover:bg-[#7f1d1d]/30"
-                      >
-                        Cancelar
-                      </button>
+                      <AdminConfirmButton
+                        label="Cancelar"
+                        confirmLabel="Sí, cancelar"
+                        onConfirm={() => onBookingAction(b.id, "reject")}
+                      />
                     )}
                   {b.status === "confirmed" && (
                     <>
@@ -190,13 +191,12 @@ export function AdminDateEditor({
                       >
                         Completada
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => onBookingAction(b.id, "no_show")}
+                      <AdminConfirmButton
+                        label="No se presentó"
+                        confirmLabel="Sí, marcar"
                         className="min-h-[44px] border hairline-subtle px-4 text-xs text-mist hover:text-ivory"
-                      >
-                        No se presentó
-                      </button>
+                        onConfirm={() => onBookingAction(b.id, "no_show")}
+                      />
                     </>
                   )}
                 </div>
@@ -309,7 +309,13 @@ export function AdminDateEditor({
               : "Solo se publican las fechas que liberás acá (y si la sesión está completa y activa)."}
           </p>
 
-          {releaseBlocked && (
+          {mode === "open" && invalidTimeRange && (
+            <p role="alert" className="border-l-2 border-[#f87171] bg-[#7f1d1d]/20 px-4 py-3 text-sm text-[#fca5a5]">
+              La hora de fin («Hasta») tiene que ser posterior a la de inicio («Desde»).
+            </p>
+          )}
+
+          {releaseBlocked && !invalidTimeRange && (
             <div className="space-y-2 border-l-2 border-[#f87171] bg-[#7f1d1d]/20 px-4 py-3 text-sm">
               <p className="font-medium text-[#fca5a5]">
                 {!activeSession
@@ -323,7 +329,7 @@ export function AdminDateEditor({
                 onClick={onGoToSessions}
                 className="min-h-[44px] border-b border-gold px-1 text-sm text-gold hover:text-ivory"
               >
-                Completar y activar en Sesiones y tributo →
+                Ir a Mis sesiones →
               </button>
             </div>
           )}

@@ -195,15 +195,20 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
     [data]
   );
 
-  const tabs: Array<{ id: AdminTabId; label: string; count?: number }> = [
-    { id: "today", label: "Hoy" },
-    { id: "agenda", label: "Agenda" },
+  const [configSubTab, setConfigSubTab] = useState<"general" | "integrations">("general");
+  const primaryGroup: "today" | "agenda" | "bookings" | "clients" | "setup" =
+    tab === "sessions"
+      ? "agenda"
+      : tab === "access" || tab === "tutorial"
+        ? "setup"
+        : tab;
+
+  const tabs: Array<{ id: "today" | "agenda" | "bookings" | "clients" | "setup"; label: string; count?: number }> = [
+    { id: "today", label: "Hoy", count: reviewCount || undefined },
+    { id: "agenda", label: "Agenda", count: sessionsPendingCount || undefined },
     { id: "bookings", label: "Reservas", count: reviewCount || undefined },
     { id: "clients", label: "Clientes", count: data?.clients?.length || undefined },
-    { id: "sessions", label: "Sesiones y tributo", count: sessionsPendingCount || undefined },
     { id: "setup", label: "Configuración" },
-    { id: "access", label: "Accesos" },
-    { id: "tutorial", label: "Tutorial" },
   ];
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
@@ -320,7 +325,7 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
             className="mt-6 flex flex-wrap gap-1 border-b hairline-subtle"
           >
             {tabs.map((item, idx) => {
-              const selected = tab === item.id;
+              const selected = primaryGroup === item.id;
               return (
                 <button
                   key={item.id}
@@ -356,6 +361,95 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
             })}
           </div>
 
+          {/* Sub-navegación compacta solo dentro de Agenda y Configuración */}
+          {primaryGroup === "agenda" && (
+            <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Vista de Agenda">
+              <button
+                type="button"
+                aria-pressed={tab === "agenda"}
+                onClick={() => navigateTab("agenda")}
+                className={`min-h-[42px] border px-4 text-xs font-medium ${
+                  tab === "agenda"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                Fechas abiertas
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === "sessions"}
+                onClick={() => navigateTab("sessions")}
+                className={`min-h-[42px] border px-4 text-xs font-medium ${
+                  tab === "sessions"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                Mis sesiones{sessionsPendingCount > 0 ? ` (${sessionsPendingCount})` : ""}
+              </button>
+            </div>
+          )}
+
+          {primaryGroup === "setup" && (
+            <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Secciones de Configuración">
+              <button
+                type="button"
+                aria-pressed={tab === "setup" && configSubTab === "general"}
+                onClick={() => {
+                  setConfigSubTab("general");
+                  navigateTab("setup");
+                }}
+                className={`min-h-[42px] border px-4 text-xs font-medium ${
+                  tab === "setup" && configSubTab === "general"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                Mi zona y datos
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === "setup" && configSubTab === "integrations"}
+                onClick={() => {
+                  setConfigSubTab("integrations");
+                  navigateTab("setup");
+                }}
+                className={`min-h-[42px] border px-4 text-xs font-medium ${
+                  tab === "setup" && configSubTab === "integrations"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                Integraciones y claves
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === "access"}
+                onClick={() => navigateTab("access")}
+                className={`min-h-[42px] border px-4 text-xs font-medium ${
+                  tab === "access"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                Accesos
+              </button>
+              <button
+                type="button"
+                aria-pressed={tab === "tutorial"}
+                onClick={() => navigateTab("tutorial")}
+                className={`min-h-[42px] border px-4 text-xs font-medium ${
+                  tab === "tutorial"
+                    ? "border-gold bg-elevated text-ivory"
+                    : "hairline-subtle text-mist hover:text-ivory"
+                }`}
+              >
+                Guía rápida
+              </button>
+            </div>
+          )}
+
           <div
             id="contenido-principal"
             className="focus:outline-none"
@@ -390,6 +484,10 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}
                   onGoToSessions={() => navigateTab("sessions")}
+                  onGoToSettings={() => {
+                    setConfigSubTab("general");
+                    navigateTab("setup");
+                  }}
                 />
               )}
 
@@ -428,6 +526,8 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
                 <AdminSetupPanel
                   setupStatus={data.setupStatus}
                   hostSettings={data.hostSettings}
+                  section={configSubTab}
+                  onChangeSection={setConfigSubTab}
                   onNavigate={(next) => navigateTab(next)}
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}

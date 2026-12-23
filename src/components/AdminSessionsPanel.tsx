@@ -38,17 +38,24 @@ interface SessionFormState {
 const EMPTY_FORM: SessionFormState = {
   title: "",
   description: "",
-  durationMinutes: 30,
+  durationMinutes: 15,
   requireThroneTribute: true,
   throneItemName: "",
   throneItemUrl: "",
   expectedAmount: "",
   expectedCurrency: "EUR",
-  bufferMinutes: 15,
-  minNoticeHours: 2,
+  bufferMinutes: 0,
+  minNoticeHours: 1,
   defaultCapacity: 1,
   isActive: false,
 };
+
+const QUICK_DURATION_OPTIONS = [
+  { minutes: 15, label: "Flexible (~15 min)" },
+  { minutes: 30, label: "~30 min" },
+  { minutes: 45, label: "~45 min" },
+  { minutes: 60, label: "~60 min" },
+] as const;
 
 export function AdminSessionsPanel({
   sessionTypes,
@@ -226,7 +233,7 @@ export function AdminSessionsPanel({
                     <div className="space-y-1">
                       <h3 className="font-display text-2xl text-ivory">{st.title}</h3>
                       <p className="text-sm text-mist">
-                        {st.duration_minutes} minutos ·{" "}
+                        Turno orientativo: {st.duration_minutes} min (flexible) ·{" "}
                         {needsThrone
                           ? missingAmount
                             ? "Falta indicar el importe del tributo"
@@ -367,18 +374,31 @@ export function AdminSessionsPanel({
             />
           </label>
 
-          <label className="block text-sm text-mist">
-            Duración (en minutos) *
-            <input
-              required
-              type="number"
-              min={5}
-              max={480}
-              value={form.durationMinutes}
-              onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
-              className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-            />
-          </label>
+          <fieldset className="space-y-2">
+            <legend className="text-sm text-mist">
+              Duración del turno (solo para separar horarios — vos decidís cuánto dura)
+            </legend>
+            <div className="flex flex-wrap gap-2">
+              {QUICK_DURATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.minutes}
+                  type="button"
+                  aria-pressed={form.durationMinutes === opt.minutes}
+                  onClick={() => setForm({ ...form, durationMinutes: opt.minutes })}
+                  className={`min-h-[42px] border px-3.5 text-xs ${
+                    form.durationMinutes === opt.minutes
+                      ? "border-gold bg-elevated font-medium text-ivory"
+                      : "hairline-subtle text-mist hover:text-ivory"
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-mist">
+              No te obliga a nada: una videollamada puede durar 20 segundos o 15 minutos, vos mandás.
+            </p>
+          </fieldset>
 
           <label className="block text-sm text-mist">
             Descripción para quien reserva *
@@ -482,11 +502,22 @@ export function AdminSessionsPanel({
 
           <details className="border-t hairline-subtle pt-4">
             <summary className="min-h-[44px] cursor-pointer py-2 text-sm text-gold hover:text-ivory">
-              Opciones avanzadas (descanso, aviso mínimo y personas por horario)
+              Más opciones (minutos exactos, descanso, aviso mínimo y cupo)
             </summary>
-            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <label className="block text-sm text-mist">
-                Descanso entre sesiones (min)
+                Minutos del bloque
+                <input
+                  type="number"
+                  min={5}
+                  max={480}
+                  value={form.durationMinutes}
+                  onChange={(e) => setForm({ ...form, durationMinutes: Number(e.target.value) })}
+                  className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <label className="block text-sm text-mist">
+                Descanso entre turnos (min)
                 <input
                   type="number"
                   min={0}
@@ -554,7 +585,7 @@ export function AdminSessionsPanel({
             {form.title.trim() || "Nombre de la sesión"}
           </p>
           <p className={missingPreviewAmount ? "text-[#fca5a5]" : "text-mist"}>
-            {form.durationMinutes || 30} min · {previewTributeText}
+            Turno orientativo {form.durationMinutes || 15} min (flexible) · {previewTributeText}
           </p>
           {form.description.trim() && (
             <p className="mt-1.5 text-ivory/90">{form.description.trim()}</p>

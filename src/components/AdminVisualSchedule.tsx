@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import type { AdminBooking } from "./AdminDashboard";
 import type { AdminException, AdminSessionType, AdminTemplate } from "./AdminScheduleTabs";
-import { AdminTravelCard, type AdminHostSettings } from "./AdminTravelCard";
+import type { AdminHostSettings } from "./AdminTravelCard";
 import { AdminMonthCalendar } from "./AdminMonthCalendar";
 import { AdminDateEditor } from "./AdminDateEditor";
 import { AdminWeeklyFallback } from "./AdminWeeklyFallback";
@@ -22,6 +22,7 @@ interface AdminVisualScheduleProps {
   onFeedback: (msg: string) => void;
   onRefresh: () => Promise<void>;
   onGoToSessions: () => void;
+  onGoToSettings?: () => void;
 }
 
 export function AdminVisualSchedule({
@@ -34,6 +35,7 @@ export function AdminVisualSchedule({
   onFeedback,
   onRefresh,
   onGoToSessions,
+  onGoToSettings,
 }: AdminVisualScheduleProps) {
   const todayStr = useMemo(
     () => todayStrInTz(hostSettings.hostTimezone),
@@ -124,7 +126,17 @@ export function AdminVisualSchedule({
               Liberar días en tu agenda
             </h2>
             <p className="mt-1 text-sm text-mist">
-              Tocá cualquier fecha para abrir horarios concretos y elegir tu zona para ese día.
+              Tocá un día para abrir horario. Tu zona habitual ahora:{" "}
+              <strong className="text-ivory">{hostSettings.hostLocationLabel}</strong>.{" "}
+              {onGoToSettings && (
+                <button
+                  type="button"
+                  onClick={onGoToSettings}
+                  className="text-gold underline underline-offset-2 hover:text-ivory"
+                >
+                  Cambiar zona habitual
+                </button>
+              )}
             </p>
           </div>
 
@@ -254,19 +266,21 @@ export function AdminVisualSchedule({
         )}
       </section>
 
-      <AdminWeeklyFallback
-        hostSettings={hostSettings}
-        activeSession={activeSession}
-        templates={templates}
-        onFeedback={onFeedback}
-        onRefresh={onRefresh}
-      />
-
-      <AdminTravelCard
-        hostSettings={hostSettings}
-        onFeedback={onFeedback}
-        onRefresh={onRefresh}
-      />
+      <details className="border-t hairline-subtle pt-4">
+        <summary className="min-h-[44px] cursor-pointer py-2 text-sm text-mist hover:text-ivory">
+          Avanzado: repetir un horario todas las semanas (
+          {hostSettings.weeklyTemplatesEnabled ? "encendido" : "apagado"})
+        </summary>
+        <div className="mt-2">
+          <AdminWeeklyFallback
+            hostSettings={hostSettings}
+            activeSession={activeSession}
+            templates={templates}
+            onFeedback={onFeedback}
+            onRefresh={onRefresh}
+          />
+        </div>
+      </details>
     </div>
   );
 }
