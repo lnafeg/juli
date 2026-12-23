@@ -350,14 +350,16 @@ describe("Registro opcional sin privilegios, login, clientes manuales con audito
     expect(formatConvertedEstimate(30.85, "EUR", FALLBACK_EUR_RATES)).toBeNull();
     expect(formatConvertedEstimate(30.85, "USD", FALLBACK_EUR_RATES)).not.toBeNull();
 
-    let strictFailed = false;
+    // En producción limpia ya no quedan placeholders [COMPLETAR POR JULI, así que --strict debe pasar (código 0)
+    let strictPassed = false;
     try {
       execFileSync(process.execPath, ["scripts/check-placeholders.mjs", "--strict"], {
         stdio: "pipe",
       });
+      strictPassed = true;
     } catch {
-      strictFailed = true;
+      strictPassed = false;
     }
-    expect(strictFailed).toBe(true);
+    expect(strictPassed).toBe(true);
   });
 });

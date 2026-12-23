@@ -36,7 +36,9 @@ export interface ReadinessItem {
   ready: boolean;
   statusLabel: string;
   detail: string;
-  targetTab?: "agenda" | "sessions" | "access" | null;
+  group: "manual" | "public_auto";
+  owner: "Juli" | "Antonio" | "Configuración externa";
+  targetTab?: "agenda" | "sessions" | "access" | "tutorial" | null;
 }
 
 export interface SetupStatusDTO {
@@ -293,10 +295,12 @@ export async function computeSetupStatus(
       channel: "email",
       label: "Correo para acceso y avisos",
       description:
-        "Permite recuperar el acceso de clientes con enlace de un solo uso y enviar avisos por correo.",
+        "Sin dominio propio verificado no hay envío automático de correo. La recuperación se resuelve de forma manual (Google o enlace generado desde el panel).",
       configured: emailConfigured,
       status: emailStatus,
-      statusLabel: AUTOMATION_STATUS_LABELS[emailStatus],
+      statusLabel: emailConfigured
+        ? AUTOMATION_STATUS_LABELS[emailStatus]
+        : "No disponible sin dominio propio",
       lastVerifiedAt: emailVerifiedAt,
       lastErrorLabel:
         emailCheck?.status === "failed" ? safeErrorLabel(emailCheck.last_error_code) : null,
@@ -332,7 +336,7 @@ export async function computeSetupStatus(
   }
   if (emailStatus !== "working") {
     missingNotices.push(
-      "No se envían correos de acceso ni recuperación de cuenta (los clientes deben esperar tu enlace manual o usar Google en el equipo)."
+      "Correo automático no disponible sin dominio propio: la recuperación de acceso se hace con Google o con enlace de reclamación manual desde el panel."
     );
   }
 
@@ -346,24 +350,8 @@ export async function computeSetupStatus(
         activeReadySessions.length > 0
           ? `${activeReadySessions.length} de ${opts.sessionTypes.length} sesiones listas y activas.`
           : `Hay ${opts.sessionTypes.length} sesiones cargadas, pero ninguna completa y activa todavía.`,
-      targetTab: "sessions",
-    },
-    {
-      id: "throne_items",
-      label: "Artículo exacto de Throne por sesión",
-      ready:
-        throneRequiringSessions.length > 0 &&
-        throneItemReadyCount === throneRequiringSessions.length,
-      statusLabel:
-        throneRequiringSessions.length === 0
-          ? "Sin sesiones con Throne"
-          : throneItemReadyCount === throneRequiringSessions.length
-            ? "Listo"
-            : "Pendiente",
-      detail:
-        throneRequiringSessions.length === 0
-          ? "Ninguna sesión requiere artículo de Throne en este momento."
-          : `${throneItemReadyCount} de ${throneRequiringSessions.length} sesiones tienen nombre, enlace /item/… e importe exacto.`,
+      group: "manual",
+      owner: "Juli",
       targetTab: "sessions",
     },
     {
@@ -377,56 +365,9 @@ export async function computeSetupStatus(
             ? "Tenés 1 fecha próxima liberada."
             : `Tenés ${openDatesCount} fechas próximas liberadas.`
           : "No liberaste fechas próximas todavía (el horario fijo semanal está apagado por defecto).",
+      group: "manual",
+      owner: "Juli",
       targetTab: "agenda",
-    },
-    {
-      id: "telegram",
-      label: "Avisos por Telegram",
-      ready: telegramStatus === "working",
-      statusLabel: AUTOMATION_STATUS_LABELS[telegramStatus],
-      detail:
-        telegramStatus === "working"
-          ? "Conectado y probado para avisar de reservas, revisiones e invitaciones."
-          : telegramStatus === "configured_untested"
-            ? "Las claves están cargadas en Cloudflare; falta ejecutar la prueba segura abajo."
-            : "Sin configurar: revisá las reservas directamente dentro de este panel.",
-      targetTab: null,
-    },
-    {
-      id: "email",
-      label: "Correo para acceso y avisos",
-      ready: emailStatus === "working",
-      statusLabel: AUTOMATION_STATUS_LABELS[emailStatus],
-      detail:
-        emailStatus === "working"
-          ? "Envío de correos verificado y operativo."
-          : emailStatus === "configured_untested"
-            ? "Las claves están cargadas en Cloudflare; falta ejecutar la prueba segura abajo."
-            : "Sin configurar: no se envían enlaces mágicos ni correos de verificación.",
-      targetTab: null,
-    },
-    {
-      id: "custom_domain",
-      label: "Dominio definitivo",
-      ready: siteInfo.isCustomDomain,
-      statusLabel: siteInfo.isCustomDomain ? "Listo" : "Pendiente",
-      detail: siteInfo.isCustomDomain
-        ? `Publicada en ${siteInfo.host}.`
-        : `Actualmente en ${siteInfo.host} (entorno temporal). Falta conectar el dominio definitivo.`,
-      targetTab: null,
-    },
-    {
-      id: "throne_test",
-      label: "Compra de prueba de Throne",
-      ready: throneStatus === "working",
-      statusLabel: AUTOMATION_STATUS_LABELS[throneStatus],
-      detail:
-        throneStatus === "working"
-          ? "Se recibió y verificó al menos un webhook firmado de Throne."
-          : throneStatus === "configured_untested"
-            ? "Clave pública cargada en Cloudflare; falta hacer la compra real de prueba con y sin código."
-            : "Sin configurar: falta cargar la clave pública Ed25519 de Throne en Cloudflare.",
-      targetTab: null,
     },
     {
       id: "juli_account",
@@ -445,7 +386,88 @@ export async function computeSetupStatus(
         : adminAccountCount > 0
           ? "Hay al menos una cuenta administradora activa."
           : "Todavía no se activó la invitación de Juli en producción.",
+      group: "manual",
+      owner: "Antonio",
       targetTab: "access",
+    },
+    {
+      id: "throne_items",
+      label: "Artículo exacto de Throne por sesión",
+      ready:
+        throneRequiringSessions.length > 0 &&
+        throneItemReadyCount === throneRequiringSessions.length,
+      statusLabel:
+        throneRequiringSessions.length === 0
+          ? "Sin sesiones con Throne"
+          : throneItemReadyCount === throneRequiringSessions.length
+            ? "Listo"
+            : "Pendiente",
+      detail:
+        throneRequiringSessions.length === 0
+          ? "Ninguna sesión requiere artículo de Throne en este momento."
+          : `${throneItemReadyCount} de ${throneRequiringSessions.length} sesiones tienen nombre, enlace /item/… e importe exacto.`,
+      group: "public_auto",
+      owner: "Juli",
+      targetTab: "sessions",
+    },
+    {
+      id: "throne_test",
+      label: "Compra de prueba de Throne",
+      ready: throneStatus === "working",
+      statusLabel: AUTOMATION_STATUS_LABELS[throneStatus],
+      detail:
+        throneStatus === "working"
+          ? "Se recibió y verificó al menos un webhook firmado de Throne."
+          : throneStatus === "configured_untested"
+            ? "Clave pública cargada en Cloudflare; falta hacer la compra real de prueba con y sin código."
+            : "Sin configurar: mientras tanto, confirmás los pagos y comprobantes manualmente desde Reservas.",
+      group: "public_auto",
+      owner: "Configuración externa",
+      targetTab: null,
+    },
+    {
+      id: "telegram",
+      label: "Avisos por Telegram",
+      ready: telegramStatus === "working",
+      statusLabel: AUTOMATION_STATUS_LABELS[telegramStatus],
+      detail:
+        telegramStatus === "working"
+          ? "Conectado y probado para avisar de reservas, revisiones e invitaciones."
+          : telegramStatus === "configured_untested"
+            ? "Las claves están cargadas en Cloudflare; falta ejecutar la prueba segura abajo."
+            : "Sin configurar: revisá las reservas directamente dentro de este panel.",
+      group: "public_auto",
+      owner: "Configuración externa",
+      targetTab: null,
+    },
+    {
+      id: "email",
+      label: "Correo para acceso y avisos",
+      ready: emailStatus === "working",
+      statusLabel: emailConfigured
+        ? AUTOMATION_STATUS_LABELS[emailStatus]
+        : "No disponible sin dominio propio",
+      detail:
+        emailStatus === "working"
+          ? "Envío de correos verificado y operativo."
+          : emailStatus === "configured_untested"
+            ? "Las claves están cargadas en Cloudflare; falta ejecutar la prueba segura abajo."
+            : "No disponible sin dominio propio verificado. Recuperación manual con Google o enlace desde el panel.",
+      group: "public_auto",
+      owner: "Configuración externa",
+      targetTab: null,
+    },
+    {
+      id: "custom_domain",
+      label: "Dominio definitivo",
+      ready: siteInfo.isCustomDomain,
+      statusLabel: siteInfo.isCustomDomain ? "Listo" : "Pendiente",
+      detail: siteInfo.isCustomDomain
+        ? `Publicada en ${siteInfo.host}.`
+        : `Actualmente en ${siteInfo.host}. Cuando exista dominio propio, se podrá conectar y habilitar correo verificado.`,
+      group: "public_auto",
+      owner: "Antonio",
+      targetTab: null,
     },
   ];
 
@@ -464,37 +486,37 @@ export async function computeSetupStatus(
     {
       id: "juli_data",
       label: "Datos reales de Juli",
-      detail: "Completar los 16 textos pendientes en la web pública, límites, cancelaciones y sesiones reales.",
+      detail: "Completar sesiones reales, tarifas/duraciones si quiere fijarlas, límites y cancelaciones definitivas.",
     },
     {
       id: "domain",
       label: "Dominio definitivo",
-      detail: "Decidir dominio propio (o confirmar lanzamiento en goddess-juli.pages.dev).",
+      detail: "Lanzamiento manual en goddess-juli.pages.dev; dominio propio opcional para marca y correo verificado.",
     },
     {
       id: "prod_d1",
       label: "Base de datos D1 de producción separada",
-      detail: "Crear goddess-juli-db-prod aparte de preview y aplicar migraciones 0001–0010.",
+      detail: "goddess-juli-db-prod independiente de preview, con migraciones 0001–0010 aplicadas.",
     },
     {
       id: "prod_turnstile",
       label: "Turnstile de producción",
-      detail: "Crear widget específico para el dominio de producción (claves distintas de preview).",
+      detail: "Widget exclusivo para goddess-juli.pages.dev (claves distintas de preview).",
     },
     {
       id: "prod_secrets",
       label: "Secretos de producción en Cloudflare Pages",
-      detail: "Cargar variables en entorno Production (ALLOW_DEV_ADMIN_BYPASS=false, sin tokens de bypass).",
+      detail: "Variables de entorno Production (ALLOW_DEV_ADMIN_BYPASS=false, sin tokens de bypass).",
     },
     {
       id: "prod_google",
       label: "Google OAuth para producción",
-      detail: "Autorizar el dominio definitivo como origen permitido en Google Cloud.",
+      detail: "Origen autorizado https://goddess-juli.pages.dev en Google Cloud.",
     },
     {
       id: "prod_email",
       label: "Remitente de correo (Resend)",
-      detail: "Dominio verificado y claves RESEND_API_KEY + RESEND_FROM_EMAIL en Cloudflare.",
+      detail: "Requiere dominio propio verificado + RESEND_API_KEY y RESEND_FROM_EMAIL.",
     },
     {
       id: "prod_telegram",
@@ -504,7 +526,7 @@ export async function computeSetupStatus(
     {
       id: "prod_throne",
       label: "Compra de prueba de Throne",
-      detail: "Configurar THRONE_PUBLIC_KEY_HEX y probar compra real con código y sin código.",
+      detail: "Cargar THRONE_PUBLIC_KEY_HEX y probar compra real con código y sin código.",
     },
   ];
 

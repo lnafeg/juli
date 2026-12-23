@@ -177,21 +177,6 @@ export const RULES_COPY = {
         "Dejá siempre un nombre distintivo al tributar en Throne para identificarte. Respeto obligatorio, sin exigir ni quejarse. Puedo bloquear ante incumplimiento; el desbloqueo es de pago.",
     },
     {
-      label: "Tiempo de respuesta",
-      value: "[COMPLETAR POR JULI: ej. dentro de 12–24 h en horario de Argentina tras validar comprobante]",
-      isPlaceholder: true,
-    },
-    {
-      label: "Límites estrictos",
-      value: "[COMPLETAR POR JULI: listar qué prácticas SÍ y cuáles NO se aceptan en ningún caso]",
-      isPlaceholder: true,
-    },
-    {
-      label: "Cancelaciones y reembolsos",
-      value: "[COMPLETAR POR JULI: tributos no reembolsables; política de reprogramación y no-show]",
-      isPlaceholder: true,
-    },
-    {
       label: "Verificación de cuentas oficiales",
       value:
         "Mis únicos usuarios son @JuliBr4tty (X), @goddessjjuli (Telegram, con doble j) y throne.com/goddessjuli. Confirmá siempre el enlace fijado en la bio de X para evitar suplantadores.",
@@ -208,11 +193,6 @@ export const SERVICES: readonly ServiceOption[] = [
       "La puerta de entrada. Enviás el artículo «In1tial» (30,85 €) o un regalo de mi wishlist en Throne dejando un nombre distintivo para que te reconozca.",
     operationalDetails: [
       { label: "Artículo oficial", value: "In1tial — 30,85 € (cobrado vía Throne)" },
-      {
-        label: "Qué incluye",
-        value: "[COMPLETAR POR JULI: acceso a contacto inicial por Telegram + respuesta en X horas]",
-        isPlaceholder: true,
-      },
     ],
     image: MEDIA.serviceTributes,
     ctaLabel: "Enviar In1tial (30,85 €) en Throne",
@@ -226,11 +206,6 @@ export const SERVICES: readonly ServiceOption[] = [
     description:
       "Atención virtual por chat, llamada o videollamada únicamente cuando Juli libera disponibilidad o lo acuerda tras tu tributo. Sin duración fija ni precio garantizado antes de hablar; ella decide si hay sesión, cuánto dura y si pide tributos adicionales.",
     operationalDetails: [
-      {
-        label: "Duración y plataforma",
-        value: "[COMPLETAR POR JULI: ej. 15/30/45 min por Telegram Video / Zoom / Google Meet]",
-        isPlaceholder: true,
-      },
       {
         label: "Disponibilidad",
         value: "No hay horario fijo: consultá únicamente las fechas que Juli libere manualmente en la agenda.",
@@ -247,18 +222,7 @@ export const SERVICES: readonly ServiceOption[] = [
     tag: "Pedido post-tributo",
     description:
       "Contenido, videos o customs a pedido y tareas por Telegram o DM. Se evalúan únicamente después del tributo inicial y sin resultado garantizado.",
-    operationalDetails: [
-      {
-        label: "Plazo de entrega",
-        value: "[COMPLETAR POR JULI: ej. entre 3 y 7 días hábiles tras confirmación de pago]",
-        isPlaceholder: true,
-      },
-      {
-        label: "Cotización",
-        value: "[COMPLETAR POR JULI: desde X € según duración y temática; se acuerda en Telegram tras tributo inicial]",
-        isPlaceholder: true,
-      },
-    ],
+    operationalDetails: [],
     image: MEDIA.serviceCustoms,
     ctaLabel: "Ver pasos para coordinar",
     ctaHref: "#canales",
@@ -270,18 +234,7 @@ export const SERVICES: readonly ServiceOption[] = [
     tag: "Solo cuando Juli las anuncia",
     description:
       "Encuentros presenciales únicamente cuando Juli anuncia disponibilidad puntual y con evaluación previa. No hay agenda presencial fija ni ubicación permanente publicada.",
-    operationalDetails: [
-      {
-        label: "Ciudad y zona",
-        value: "[COMPLETAR POR JULI: ciudad/barrio aproximado y modalidad de lugar]",
-        isPlaceholder: true,
-      },
-      {
-        label: "Screening obligatorio",
-        value: "[COMPLETAR POR JULI: requisitos de verificación previa y seña en Throne]",
-        isPlaceholder: true,
-      },
-    ],
+    operationalDetails: [],
     image: MEDIA.servicePresencial,
     ctaLabel: "Leer requisitos y canales",
     ctaHref: "#reglas",
@@ -296,7 +249,7 @@ export const GALLERY_ITEMS: readonly MediaAsset[] = [
 
 export const SOCIAL_PROOF_PLACEHOLDER = {
   title: "Pruebas verificadas",
-  body: "[COMPLETAR POR JULI: agregar 2 o 3 capturas anonimizadas de tributos reales en Throne con permiso + confirmar enlace recíproco desde la bio de @JuliBr4tty en X hacia tu dominio propio.]",
+  body: "",
 } as const;
 
 export const FAQ_ITEMS: readonly FaqItem[] = [
@@ -321,10 +274,9 @@ export const FAQ_ITEMS: readonly FaqItem[] = [
       "No. Podés reservar como invitado y activar tu cuenta después de pagar, o crearla de forma opcional antes de reservar para guardar alias, Telegram, zona horaria y notas de límites. Tener cuenta no otorga acceso a Juli ni prioridad hasta confirmar un pago, y podés borrar tus datos cuando quieras.",
   },
   {
-    question: "¿Qué horarios y límites aplican?",
+    question: "¿Qué horarios y condiciones aplican?",
     answer:
-      "[COMPLETAR POR JULI: aclarar franja horaria habitual en Argentina, política de reprogramación con X horas de aviso y límites absolutos.]",
-    isPlaceholder: true,
+      "No hay horarios fijos ni tarifas de sesión cerradas publicadas. Juli anuncia cada apertura y acuerda condiciones, límites y detalles en privado después del tributo inicial.",
   },
 ] as const;
 

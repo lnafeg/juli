@@ -15,23 +15,32 @@ interface EntranceRitualProps {
 }
 
 export function EntranceRitual({ onEntered }: EntranceRitualProps) {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const [exiting, setExiting] = useState(false);
   const enterButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
+    let accepted = false;
     try {
-      if (window.localStorage.getItem(ADULT_GATE_STORAGE_KEY) === "1") {
-        setVisible(false);
-        onEntered();
-        return;
-      }
+      accepted = window.localStorage.getItem(ADULT_GATE_STORAGE_KEY) === "1";
     } catch {
-      // Modo privado estricto sin storage
+      accepted = false;
     }
 
-    enterButtonRef.current?.focus();
+    if (accepted) {
+      setVisible(false);
+      onEntered();
+      return;
+    }
+
+    setVisible(true);
   }, [onEntered]);
+
+  useEffect(() => {
+    if (visible) {
+      enterButtonRef.current?.focus();
+    }
+  }, [visible]);
 
   useEffect(() => {
     if (!visible) return;

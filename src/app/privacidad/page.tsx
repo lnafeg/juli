@@ -6,14 +6,6 @@ export const metadata = {
   title: `Política de Privacidad | ${SITE_CONFIG.brandName}`,
 };
 
-const SHOW_PLACEHOLDERS = process.env.NEXT_PUBLIC_SHOW_PLACEHOLDERS === "true";
-
-// Marcadores legales pendientes (detectados por scripts/check-placeholders.mjs en build de producción)
-const LEGAL_PENDING_OWNER =
-  "[COMPLETAR POR JULI: nombre comercial / responsable legal, país de residencia (Argentina) y correo electrónico dedicado para consultas de privacidad.]";
-const LEGAL_PENDING_RETENTION =
-  "[COMPLETAR POR JULI: definir plazo exacto de retención técnica de logs de webhook/outbox, p. ej. 90 o 180 días.]";
-
 export default function PrivacyPage() {
   return (
     <main className="mx-auto max-w-3xl px-5 py-16 text-ivory sm:px-8">
@@ -29,13 +21,6 @@ export default function PrivacyPage() {
       </h1>
 
       <div className="mt-8 space-y-6 text-sm leading-relaxed text-mist">
-        {SHOW_PLACEHOLDERS && (
-          <section className="border hairline-gold bg-surface p-6">
-            <h2 className="text-base font-semibold text-ivory">1. Responsable y contacto</h2>
-            <p className="mt-2">{LEGAL_PENDING_OWNER}</p>
-          </section>
-        )}
-
         <section className="border hairline-subtle bg-surface p-6">
           <h2 className="text-base font-semibold text-ivory">Datos mínimos recolectados</h2>
           <p className="mt-2">
@@ -65,8 +50,8 @@ export default function PrivacyPage() {
             </Link>
             . Los registros técnicos mínimos de eventos de webhook de Throne y auditoría de
             notificaciones (desvinculados de tu perfil y sin datos personales de tu cuenta) pueden
-            conservarse durante un plazo acotado para prevención de fraude, idempotencia y resolución
-            de disputas.{SHOW_PLACEHOLDERS ? ` ${LEGAL_PENDING_RETENTION}` : ""}
+            conservarse temporalmente para prevención de fraude, idempotencia y resolución de
+            disputas.
           </p>
         </section>
       </div>

@@ -15,8 +15,7 @@ export function ManifestoSection() {
   const visibleFaqItems = FAQ_ITEMS.filter(
     (faq) => SHOW_PLACEHOLDERS || !faq.isPlaceholder
   );
-  const showProofPlaceholder =
-    SHOW_PLACEHOLDERS || !SOCIAL_PROOF_PLACEHOLDER.body.includes("[COMPLETAR POR JULI");
+  const showProofPlaceholder = Boolean(SOCIAL_PROOF_PLACEHOLDER.body.trim());
 
   return (
     <section

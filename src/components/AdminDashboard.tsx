@@ -17,7 +17,13 @@ import {
 import { AdminVisualSchedule, type AdminHostSettings } from "./AdminVisualSchedule";
 import { AdminAccessPanel } from "./AdminAccessPanel";
 import { AdminSetupPanel } from "./AdminSetupPanel";
+import { AdminTutorialPanel } from "./AdminTutorialPanel";
 import { AdminLoginGate } from "./AdminLoginGate";
+import {
+  ADMIN_TAB_PATHS,
+  resolveAdminTabFromLocation,
+  type AdminTabId,
+} from "@/lib/admin-routes";
 import type { SetupStatusDTO } from "@/server/setup-status";
 import {
   formatOutboxChannel,
@@ -68,15 +74,41 @@ interface AdminOverview {
   }>;
 }
 
-type AdminTabId = "today" | "agenda" | "bookings" | "clients" | "sessions" | "setup" | "access";
-
-export function AdminDashboard() {
-  const [tab, setTab] = useState<AdminTabId>("today");
+export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTabId }) {
+  const [tab, setTab] = useState<AdminTabId>(initialTab);
   const [data, setData] = useState<AdminOverview | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const tabRefs = useRef<Partial<Record<AdminTabId, HTMLButtonElement | null>>>({});
+
+  const navigateTab = useCallback((nextTab: AdminTabId) => {
+    setTab(nextTab);
+    if (typeof window !== "undefined") {
+      const targetPath = ADMIN_TAB_PATHS[nextTab];
+      if (window.location.pathname !== targetPath || window.location.search) {
+        window.history.pushState(null, "", targetPath);
+      }
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const syncFromUrl = () => {
+      const resolved = resolveAdminTabFromLocation(
+        window.location.pathname,
+        window.location.search,
+        initialTab
+      );
+      setTab(resolved.tab);
+      if (resolved.shouldNormalizeUrl) {
+        window.history.replaceState(null, "", resolved.canonicalPath);
+      }
+    };
+    syncFromUrl();
+    window.addEventListener("popstate", syncFromUrl);
+    return () => window.removeEventListener("popstate", syncFromUrl);
+  }, [initialTab]);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
@@ -171,6 +203,7 @@ export function AdminDashboard() {
     { id: "sessions", label: "Sesiones y tributo", count: sessionsPendingCount || undefined },
     { id: "setup", label: "Puesta en marcha" },
     { id: "access", label: "Accesos" },
+    { id: "tutorial", label: "Tutorial" },
   ];
 
   const handleTabKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>, currentIdx: number) => {
@@ -183,7 +216,7 @@ export function AdminDashboard() {
 
     e.preventDefault();
     const nextTab = tabs[nextIdx].id;
-    setTab(nextTab);
+    navigateTab(nextTab);
     tabRefs.current[nextTab]?.focus();
   };
 
@@ -301,7 +334,7 @@ export function AdminDashboard() {
                   aria-controls={`panel-${item.id}`}
                   tabIndex={selected ? 0 : -1}
                   onKeyDown={(e) => handleTabKeyDown(e, idx)}
-                  onClick={() => setTab(item.id)}
+                  onClick={() => navigateTab(item.id)}
                   className={`inline-flex min-h-[44px] items-center gap-2 border-b-2 px-4 text-sm transition-colors ${
                     selected
                       ? "border-gold font-medium text-ivory"
@@ -342,7 +375,7 @@ export function AdminDashboard() {
                   notificationsConfigured={notificationsConfigured}
                   setupStatus={data.setupStatus}
                   onBookingAction={handleBookingAction}
-                  onNavigate={(next) => setTab(next)}
+                  onNavigate={(next) => navigateTab(next)}
                 />
               )}
 
@@ -356,7 +389,7 @@ export function AdminDashboard() {
                   onBookingAction={handleBookingAction}
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}
-                  onGoToSessions={() => setTab("sessions")}
+                  onGoToSessions={() => navigateTab("sessions")}
                 />
               )}
 
@@ -365,7 +398,7 @@ export function AdminDashboard() {
                   bookings={data.bookings}
                   hostTimezone={data.hostSettings.hostTimezone}
                   onBookingAction={handleBookingAction}
-                  onGoToClients={() => setTab("clients")}
+                  onGoToClients={() => navigateTab("clients")}
                 />
               )}
 
@@ -387,14 +420,14 @@ export function AdminDashboard() {
                   sessionTypes={data.sessionTypes}
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}
-                  onGoToAgenda={() => setTab("agenda")}
+                  onGoToAgenda={() => navigateTab("agenda")}
                 />
               )}
 
               {tab === "setup" && data.setupStatus && (
                 <AdminSetupPanel
                   setupStatus={data.setupStatus}
-                  onNavigate={(next) => setTab(next)}
+                  onNavigate={(next) => navigateTab(next)}
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}
                 />
@@ -406,6 +439,10 @@ export function AdminDashboard() {
                   auditLog={data.auditLog ?? []}
                   onFeedback={setFeedback}
                 />
+              )}
+
+              {tab === "tutorial" && (
+                <AdminTutorialPanel onNavigate={(next) => navigateTab(next)} />
               )}
             </div>
           </div>

@@ -3,6 +3,7 @@ import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { formatActivityEntry } from "../lib/admin-activity";
+import { ADMIN_TAB_PATHS, resolveAdminTabFromLocation } from "../lib/admin-routes";
 import { getAdminOverview } from "../server/admin";
 import { computeSetupStatus, runSafeAutomationTest } from "../server/setup-status";
 import type { AppEnv, SessionTypeRecord } from "../server/types";
@@ -32,7 +33,9 @@ describe("Puesta en marcha, estados de automatización y pruebas seguras", () =>
 
     for (const auto of overview.setupStatus.automations) {
       expect(auto.status).toBe("unconfigured");
-      expect(auto.statusLabel).toBe("Sin configurar");
+      expect(auto.statusLabel).toBe(
+        auto.channel === "email" ? "No disponible sin dominio propio" : "Sin configurar"
+      );
     }
 
     const customDomain = overview.setupStatus.readiness.find((r) => r.id === "custom_domain");
@@ -214,5 +217,33 @@ describe("Puesta en marcha, estados de automatización y pruebas seguras", () =>
       "utf8"
     );
     expect(claimSrc).toContain("processOutbox");
+  });
+
+  it("resuelve rutas amigables del panel, normaliza ?tab= y expone grupo/responsable sin correo disponible", async () => {
+    expect(ADMIN_TAB_PATHS.today).toBe("/admin/hoy/");
+    expect(ADMIN_TAB_PATHS.setup).toBe("/admin/puesta-en-marcha/");
+    expect(ADMIN_TAB_PATHS.sessions).toBe("/admin/sesiones/");
+    expect(ADMIN_TAB_PATHS.agenda).toBe("/admin/agenda/");
+    expect(ADMIN_TAB_PATHS.bookings).toBe("/admin/reservas/");
+    expect(ADMIN_TAB_PATHS.clients).toBe("/admin/clientes/");
+    expect(ADMIN_TAB_PATHS.access).toBe("/admin/accesos/");
+    expect(ADMIN_TAB_PATHS.tutorial).toBe("/admin/tutorial/");
+
+    expect(resolveAdminTabFromLocation("/admin/", "?tab=agenda")).toEqual({
+      tab: "agenda",
+      shouldNormalizeUrl: true,
+      canonicalPath: "/admin/agenda/",
+    });
+    expect(resolveAdminTabFromLocation("/admin/tutorial/", "")).toEqual({
+      tab: "tutorial",
+      shouldNormalizeUrl: false,
+      canonicalPath: "/admin/tutorial/",
+    });
+
+    const overview = await getAdminOverview(db, { DB: db, SITE_URL: "https://goddess-juli.pages.dev" }, NOW_ISO);
+    const emailItem = overview.setupStatus.readiness.find((r) => r.id === "email");
+    expect(emailItem?.statusLabel).toBe("No disponible sin dominio propio");
+    expect(overview.setupStatus.readiness.every((r) => r.group === "manual" || r.group === "public_auto")).toBe(true);
+    expect(overview.setupStatus.readiness.every((r) => Boolean(r.owner))).toBe(true);
   });
 });

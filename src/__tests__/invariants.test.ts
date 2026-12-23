@@ -100,7 +100,7 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
       FINAL_DECREE_COPY,
     });
 
-    expect(allCopy).toContain("[COMPLETAR POR JULI:");
+    expect(allCopy).not.toContain("[COMPLETAR POR JULI");
     // Frases reales verificadas en la bio de @JuliBr4tty en X (con contención: REAL GODDESS una sola vez)
     expect(HERO_COPY.locationTag).toContain("SPOIL ME");
     expect(HERO_COPY.subtitle).toContain("Princess is back");
