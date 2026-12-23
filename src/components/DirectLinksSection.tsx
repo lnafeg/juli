@@ -22,8 +22,8 @@ export function DirectLinksSection() {
             Canales oficiales
           </h2>
           <p className="mt-3 text-sm leading-relaxed text-mist sm:text-base">
-            Respetá el orden: primero Throne, después Telegram con comprobante.
-            Cualquier otra cuenta fuera de estos tres usuarios es falsa.
+            Respetá el orden: primero Throne, después Telegram con el comprobante.
+            Cualquier otra cuenta fuera de estas tres es falsa.
           </p>
         </div>
 
@@ -54,9 +54,14 @@ export function DirectLinksSection() {
                     <h3 className="mt-1 font-display text-2xl font-medium text-ivory sm:text-3xl">
                       {channel.name}
                     </h3>
-                    <p className="mt-0.5 font-mono text-xs text-mist">
+                    <a
+                      href={channel.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mt-0.5 inline-block font-mono text-xs text-mist hover:text-gold hover:underline"
+                    >
                       {channel.handle}
-                    </p>
+                    </a>
                   </div>
                 </div>
 

@@ -256,8 +256,8 @@ export function AccountAuthForms({
           </div>
           <p className="text-[11px] leading-relaxed text-mist">
             {emailEnabled
-              ? "Si creás tu cuenta con email, este campo es obligatorio. Si elegís huella / Face ID, el email es opcional, pero sin él no podremos recuperarla si perdés el dispositivo."
-              : "Para crear tu cuenta con huella / Face ID el email no es obligatorio. Tené en cuenta que sin recuperación por correo, si perdés tu dispositivo no podremos restaurar el acceso."}
+              ? "Si creás tu cuenta con email, hace falta completarlo. Si elegís huella / Face ID, el email es opcional, aunque sin él no vas a poder recuperarla si perdés el dispositivo."
+              : "Para crear tu cuenta con huella / Face ID el email es opcional. Tené en cuenta que sin recuperación por correo, si perdés tu dispositivo no vas a poder restaurar el acceso."}
           </p>
         </form>
       )}
@@ -314,7 +314,7 @@ export function AccountAuthForms({
           {!hasBookingParams && (
             <details className="border hairline-subtle bg-void/60 p-4">
               <summary className="cursor-pointer text-xs font-medium text-gold">
-                Tengo un código manual de reserva (avanzado)
+                Tengo un código de reserva
               </summary>
               <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <label className="block text-xs text-mist">

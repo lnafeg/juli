@@ -37,8 +37,8 @@ export function PresenceGallery() {
             Galería
           </h2>
           <p className="max-w-sm text-sm text-mist">
-            Fotos reales, sin stock ni repeticiones. Tocá cualquier imagen para
-            verla completa.
+            Mis fotos, sin stock ni repeticiones. Tocá cualquiera para verla
+            completa.
           </p>
         </div>
 

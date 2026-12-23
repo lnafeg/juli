@@ -50,8 +50,7 @@ export function ServicesAtelier() {
           </div>
 
           <p className="max-w-md text-sm leading-relaxed text-mist sm:text-base">
-            Elegí una modalidad para ver sus requisitos concretos. Ningún botón te
-            manda a un lugar distinto de lo que dice.
+            Elegí una opción para ver cómo funciona y cómo coordinamos.
           </p>
         </div>
 

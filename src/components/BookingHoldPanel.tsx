@@ -62,13 +62,13 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
                 : hold.status === "confirmed"
                   ? "Confirmada"
                   : hold.status === "manual_review"
-                    ? "En revisión manual"
+                    ? "Lo estoy revisando"
                     : "Expirada"}
             </span>
           </p>
           <h3 className="mt-1 font-display text-2xl text-ivory sm:text-3xl">
             {hold.sessionTitle} — {hold.slotDateAr} ({hold.slotTimeAr}{" "}
-            {hold.hostLocationLabel || "hora de Juli"})
+            {hold.hostLocationLabel || "mi hora"})
           </h3>
         </div>
 
@@ -87,7 +87,7 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
         <div className="mt-6 space-y-5">
           <div className="border hairline-gold bg-surface p-5">
             <p className="text-xs font-semibold uppercase tracking-[0.16em] text-gold">
-              Tu código único de un solo uso (pegá esto en el mensaje del regalo en Throne)
+              Tu código de reserva
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <code className="border hairline-subtle bg-void px-4 py-2.5 font-mono text-2xl font-bold tracking-wider text-ivory">
@@ -106,13 +106,13 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
 
           <div className="space-y-2 text-sm leading-relaxed text-mist">
             <p>
-              <strong className="text-ivory">Artículo exacto en Throne:</strong>{" "}
+              <strong className="text-ivory">Artículo en Throne:</strong>{" "}
               {hold.throneItemName} ({formatAmount(hold.expectedAmountMinor, hold.expectedCurrency)})
             </p>
             <p>{hold.instructions}</p>
             <p className="text-xs">
-              Si vence el reloj sin confirmación, el cupo se libera automáticamente. Si olvidás pegar
-              el código, el pago pasa a revisión manual y no se confirma a ciegas.
+              Si vence el reloj sin confirmación, el cupo se libera solo. Si te olvidás de pegar
+              el código, lo reviso antes de confirmar nada.
             </p>
           </div>
 
@@ -139,7 +139,7 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
             href={`/mi-acceso/?bookingId=${encodeURIComponent(hold.id)}&token=${encodeURIComponent(hold.statusToken)}`}
             className="inline-flex min-h-[48px] items-center gap-2 bg-crimson px-6 py-3 text-xs font-semibold uppercase tracking-[0.14em] text-white hover:bg-[#dc1e63]"
           >
-            <span>Activar mi acceso post-pago</span>
+            <span>Activar mi acceso</span>
             <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
@@ -147,8 +147,8 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
 
       {hold.status === "manual_review" && (
         <p className="mt-6 text-sm leading-relaxed text-mist">
-          Recibimos un evento de Throne con alguna discrepancia (código, artículo o importe). Quedó en
-          revisión manual para Juli.
+          Recibimos un evento de Throne con alguna diferencia (código, artículo o importe). Lo estoy
+          revisando yo.
         </p>
       )}
 

@@ -90,7 +90,7 @@ export async function startPasskeyRegistration(
 
   const alias = sanitizeShortText(input.alias, 60);
   if (!alias) {
-    return { ok: false, statusCode: 400, error: "Elegí un alias para registrar tu passkey." };
+    return { ok: false, statusCode: 400, error: "Elegí un alias para activar huella / Face ID." };
   }
 
   return createRegisterChallenge(db, {
@@ -126,7 +126,7 @@ export async function startPreBookingPasskeyRegistration(
   const nowIso = input.nowIso ?? new Date().toISOString();
   const alias = sanitizeShortText(input.alias, 60);
   if (!alias) {
-    return { ok: false, statusCode: 400, error: "Elegí un alias para registrar tu passkey." };
+    return { ok: false, statusCode: 400, error: "Elegí un alias para activar huella / Face ID." };
   }
 
   return createRegisterChallenge(db, {
@@ -172,7 +172,7 @@ export async function completePasskeyRegistration(
     }>();
 
   if (!row || row.used_at !== null || row.expires_at <= nowIso) {
-    return { ok: false, statusCode: 401, error: "Desafío passkey expirado o ya utilizado." };
+    return { ok: false, statusCode: 401, error: "La verificación expiró o ya fue utilizada." };
   }
 
   const clientBytes = base64UrlToBytes(input.clientDataJSON);
@@ -205,7 +205,7 @@ export async function completePasskeyRegistration(
     return {
       ok: false,
       statusCode: 400,
-      error: "Clave pública passkey no soportada (se requiere ES256 P-256).",
+      error: "Clave de huella / Face ID no soportada (se requiere ES256 P-256).",
     };
   }
 
@@ -216,7 +216,7 @@ export async function completePasskeyRegistration(
     .bind(nowIso, row.id, nowIso)
     .run();
   if (consume.meta.changes !== 1) {
-    return { ok: false, statusCode: 401, error: "Desafío passkey ya consumido." };
+    return { ok: false, statusCode: 401, error: "La verificación ya fue usada." };
   }
 
   const profile = JSON.parse(row.pending_profile_json) as {
@@ -362,13 +362,13 @@ export async function completePasskeyLogin(
     .bind(input.credentialId)
     .first<{ id: string; user_id: string; public_key_jwk: string }>();
 
-  if (!cred) return { ok: false, statusCode: 401, error: "Passkey no reconocida." };
+  if (!cred) return { ok: false, statusCode: 401, error: "No reconocemos este dispositivo." };
 
   const clientBytes = base64UrlToBytes(input.clientDataJSON);
   const authBytes = base64UrlToBytes(input.authenticatorData);
   const sigBytes = base64UrlToBytes(input.signature);
   if (!clientBytes || !authBytes || !sigBytes) {
-    return { ok: false, statusCode: 400, error: "Datos de firma passkey malformados." };
+    return { ok: false, statusCode: 400, error: "Datos de firma inválidos." };
   }
 
   let clientData: { type?: string; challenge?: string; origin?: string };
@@ -409,7 +409,7 @@ export async function completePasskeyLogin(
     rawSig as unknown as BufferSource,
     signedData
   );
-  if (!ok) return { ok: false, statusCode: 401, error: "Firma de passkey inválida." };
+  if (!ok) return { ok: false, statusCode: 401, error: "No se pudo verificar la firma del dispositivo." };
 
   const consumed = await db
     .prepare("UPDATE webauthn_challenges SET used_at = ? WHERE id = ? AND used_at IS NULL")

@@ -8,15 +8,15 @@ export function BookingEmptyState() {
   return (
     <div className="mt-8 border hairline-gold bg-void p-6 sm:p-8">
       <h3 className="font-display text-2xl text-ivory">
-        Sin franjas abiertas en este momento
+        Ahora mismo no tengo fechas abiertas
       </h3>
       <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
-        Juli anuncia cada nueva apertura de agenda en X ({SITE_CONFIG.handle}). Mientras tanto,
-        podés empezar con el tributo inicial oficial{" "}
+        Cuando abra, aparecerán acá y también aviso en X ({SITE_CONFIG.handle}). Mientras tanto,
+        podés empezar con el{" "}
         <strong className="text-ivory">
           {SITE_CONFIG.initialTributeItemName} ({SITE_CONFIG.initialTributeLabel})
         </strong>{" "}
-        para habilitarte el contacto por Telegram con comprobante.
+        en Throne y después escribirme por Telegram con el comprobante.
       </p>
       <div className="mt-5 flex flex-wrap gap-3">
         <a

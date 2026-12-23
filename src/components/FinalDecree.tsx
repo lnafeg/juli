@@ -36,7 +36,7 @@ export function FinalDecree() {
               href="#reservas"
               className="inline-flex min-h-[52px] items-center justify-center border hairline-gold bg-void px-7 py-3.5 text-sm font-medium uppercase tracking-[0.12em] text-ivory transition-colors duration-200 hover:border-gold hover:bg-elevated"
             >
-              Ir al calendario
+              Ver fechas
             </a>
           </div>
         </div>

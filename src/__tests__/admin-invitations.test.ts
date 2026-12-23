@@ -504,8 +504,8 @@ describe("Invitación de administradora de un solo uso y sesiones revocables", (
 
     // FAQ reflects optional pre-booking account without privileges until payment
     const accountFaq = FAQ_ITEMS.find((f) => f.question.toLowerCase().includes("crear cuenta"));
-    expect(accountFaq?.answer.toLowerCase()).toContain("opcional");
-    expect(accountFaq?.answer.toLowerCase()).toContain("invitado");
-    expect(accountFaq?.answer.toLowerCase()).toContain("no otorga acceso");
+    expect(accountFaq?.answer.toLowerCase()).toContain("sin cuenta");
+    expect(accountFaq?.answer.toLowerCase()).toContain("si querés");
+    expect(accountFaq?.answer.toLowerCase()).toContain("no te da acceso a mí ni prioridad");
   });
 });

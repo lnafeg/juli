@@ -34,7 +34,7 @@ export default function PrivacyPage() {
         <section className="border hairline-subtle bg-surface p-6">
           <h2 className="text-base font-semibold text-ivory">Seguridad y confidencialidad de agenda</h2>
           <p className="mt-2">
-            Los códigos de reserva, enlaces mágicos, enlaces de reclamación y tokens de sesión se
+            Los códigos de reserva, enlaces a tu correo, enlaces de reclamación y tokens de sesión se
             almacenan únicamente como hashes criptográficos (SHA-256). El calendario público nunca
             expone identidades ni datos de otras personas que hayan reservado una franja.
           </p>
@@ -43,7 +43,7 @@ export default function PrivacyPage() {
         <section className="border hairline-subtle bg-surface p-6">
           <h2 className="text-base font-semibold text-ivory">Borrado de cuenta y retención técnica</h2>
           <p className="mt-2">
-            Podés eliminar tu cuenta, tus passkeys, tus sesiones activas y todos tus datos personales
+            Podés eliminar tu cuenta, tus accesos con huella / Face ID, tus sesiones activas y todos tus datos personales
             de perfil (alias, email, Telegram y notas de límites) de forma inmediata desde{" "}
             <Link href="/mi-acceso/" className="text-gold underline">
               Mi cuenta
