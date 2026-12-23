@@ -6,7 +6,6 @@ import {
 } from "./crypto";
 import {
   createSessionForUser,
-  findExistingUserByEmailOrTelegram,
   sanitizeEmail,
   sanitizeShortText,
   sanitizeTelegram,
@@ -229,15 +228,10 @@ export async function completePasskeyRegistration(
     limitsNotes: string;
   };
 
-  let userId = profile.userId;
-  const matchedUserId = await findExistingUserByEmailOrTelegram(
-    db,
-    profile.email,
-    profile.telegramHandle
-  );
-  if (matchedUserId) {
-    userId = matchedUserId;
-  }
+  // Security invariant: self-reported email and telegramHandle during passkey
+  // registration are NOT verified. NEVER auto-link to an existing user row
+  // (prevents account/In1tial hijacking via spoofing). Juli can merge manually.
+  const userId = profile.userId;
 
   const userExists = await db
     .prepare("SELECT id FROM users WHERE id = ?")
@@ -245,6 +239,17 @@ export async function completePasskeyRegistration(
     .first<{ id: string }>();
 
   if (!userExists) {
+    let emailToStore = profile.email;
+    if (emailToStore) {
+      const taken = await db
+        .prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
+        .bind(emailToStore)
+        .first<{ id: string }>();
+      if (taken) {
+        // Avoid UNIQUE conflict and never attach an unverified duplicate email to a new account
+        emailToStore = null;
+      }
+    }
     await db
       .prepare(
         `INSERT INTO users (id, alias, email, telegram_handle, timezone, limits_notes, created_at, updated_at)
@@ -253,7 +258,7 @@ export async function completePasskeyRegistration(
       .bind(
         userId,
         profile.alias,
-        profile.email,
+        emailToStore,
         profile.telegramHandle,
         profile.timezone,
         profile.limitsNotes,

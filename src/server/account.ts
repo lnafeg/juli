@@ -211,28 +211,21 @@ export async function requestReturningLoginMagicLink(
   return { ok: true, ...(issued.devMagicToken ? { devMagicToken: issued.devMagicToken } : {}) };
 }
 
-export async function findExistingUserByEmailOrTelegram(
+/**
+ * Matches an existing user row strictly by verified email (never by telegram_handle
+ * or any unverified self-reported identifier).
+ */
+export async function findExistingUserByVerifiedEmail(
   db: DbLike,
-  email?: string | null,
-  telegramHandle?: string | null
+  verifiedEmail?: string | null
 ): Promise<string | null> {
-  const cleanEmail = email ? sanitizeEmail(email) : null;
-  if (cleanEmail) {
-    const byEmail = await db
-      .prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
-      .bind(cleanEmail)
-      .first<{ id: string }>();
-    if (byEmail?.id) return byEmail.id;
-  }
-  const cleanTg = telegramHandle ? sanitizeTelegram(telegramHandle) : null;
-  if (cleanTg) {
-    const byTg = await db
-      .prepare("SELECT id FROM users WHERE LOWER(telegram_handle) = LOWER(?) LIMIT 1")
-      .bind(cleanTg)
-      .first<{ id: string }>();
-    if (byTg?.id) return byTg.id;
-  }
-  return null;
+  const cleanEmail = verifiedEmail ? sanitizeEmail(verifiedEmail) : null;
+  if (!cleanEmail) return null;
+  const byEmail = await db
+    .prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
+    .bind(cleanEmail)
+    .first<{ id: string }>();
+  return byEmail?.id ?? null;
 }
 
 export async function consumeMagicLink(
@@ -283,11 +276,8 @@ export async function consumeMagicLink(
 
   let userId = row.user_id;
   if (!userId) {
-    const existingId = await findExistingUserByEmailOrTelegram(
-      db,
-      row.email,
-      row.pending_telegram
-    );
+    // Magic link cryptographically verified ownership of row.email.
+    const existingId = await findExistingUserByVerifiedEmail(db, row.email);
 
     if (existingId) {
       userId = existingId;

@@ -14,7 +14,8 @@ import { claimAdminInvitation, createAdminInvitation, revokeAdminTarget, type Go
 import { claimOwnerBootstrap } from "../server/admin-bootstrap";
 import { createBookingHold, getWeeklyAvailability } from "../server/bookings";
 import { createManualClientWithPayment, listManualClientsAndAudit, mergeClientAccounts, setClientInitialPaid } from "../server/clients";
-import { findExistingUserByEmailOrTelegram, getUserProfile } from "../server/account";
+import { consumeMagicLink, findExistingUserByVerifiedEmail, getUserProfile, requestPreBookingMagicLink } from "../server/account";
+import { completePasskeyRegistration, startPreBookingPasskeyRegistration } from "../server/passkey";
 import type { AppEnv } from "../server/types";
 import { TestD1Database } from "./d1-test-harness";
 
@@ -814,6 +815,7 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
     // 6. Auto-link by Telegram/email + manual merge preserving initialPaid & bookings
     const manualWithTg = await createManualClientWithPayment(db, { DB: db }, {
       alias: "Martín manual",
+      email: "martin.real@example.com",
       telegramHandle: "@MartinSub",
       paidAt: "2027-01-02",
       amountMinor: 3085,
@@ -826,10 +828,85 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
     });
     expect(manualWithTg.ok).toBe(true);
     if (!manualWithTg.ok) return;
-    const foundByTg = await findExistingUserByEmailOrTelegram(db, null, "@martinsub");
-    expect(foundByTg).toBe(manualWithTg.userId);
 
-    // Distinct new account (different email/tg) merged manually with manualWithTg
+    // A) Verified email helper ONLY matches verified email (never telegram)
+    expect(await findExistingUserByVerifiedEmail(db, "MARTIN.REAL@example.com")).toBe(manualWithTg.userId);
+    expect(await findExistingUserByVerifiedEmail(db, null)).toBeNull();
+
+    // B) Spoofing telegram_handle OR unverified email via passkey registration MUST NOT inherit In1tial/history!
+    const spoofKeyPair = (await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"]
+    )) as CryptoKeyPair;
+    const spoofJwk = (await crypto.subtle.exportKey("jwk", spoofKeyPair.publicKey)) as JsonWebKey;
+    const pkStart = await startPreBookingPasskeyRegistration(db, {
+      alias: "Impostor",
+      email: "martin.real@example.com",
+      telegramHandle: "@MartinSub",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(pkStart.ok).toBe(true);
+    if (!pkStart.ok) return;
+    const clientDataB64 = Buffer.from(
+      JSON.stringify({
+        type: "webauthn.create",
+        challenge: pkStart.challenge,
+        origin: "https://goddess-juli.pages.dev",
+      })
+    ).toString("base64url");
+    const pkDone = await completePasskeyRegistration(db, {
+      challenge: pkStart.challenge,
+      credentialId: "cred_spoof_1",
+      publicKeyJwk: spoofJwk,
+      clientDataJSON: clientDataB64,
+      expectedOrigin: "https://goddess-juli.pages.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(pkDone.ok).toBe(true);
+    if (!pkDone.ok) return;
+    expect(pkDone.userId).not.toBe(manualWithTg.userId);
+    const spoofProf = await getUserProfile(db, pkDone.userId);
+    expect(spoofProf?.initialPaid).toBe(false);
+    expect(spoofProf?.email).toBeNull();
+    const spoofPays = await db
+      .prepare("SELECT COUNT(*) AS cnt FROM manual_payments WHERE user_id = ?")
+      .bind(pkDone.userId)
+      .first<{ cnt: number }>();
+    expect(spoofPays?.cnt).toBe(0);
+
+    // C) Verified email via single-use magic link DOES auto-link to existing user row
+    const magicReq = await requestPreBookingMagicLink(
+      db,
+      { DB: db, SITE_URL: "https://goddess-juli.pages.dev", ALLOW_DEV_ADMIN_BYPASS: "true" },
+      {
+        email: "martin.real@example.com",
+        alias: "Martín verificado",
+        nowIso: BASE_NOW_ISO,
+      }
+    );
+    expect(magicReq.ok).toBe(true);
+    if (!magicReq.ok || !magicReq.devMagicToken) return;
+    const magicDone = await consumeMagicLink(db, magicReq.devMagicToken, BASE_NOW_ISO);
+    expect(magicDone.ok).toBe(true);
+    if (magicDone.ok) {
+      expect(magicDone.userId).toBe(manualWithTg.userId);
+    }
+
+    // D) First-time anonymous visitor selecting In1tial session CAN hold & pay In1tial
+    const anonInitHold = await createBookingHold(db, {
+      sessionTypeId: initSession.id,
+      slotStartUtc: initSlot!.startUtc,
+      userId: null,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(anonInitHold.ok).toBe(true);
+    if (anonInitHold.ok) {
+      expect(anonInitHold.booking.status).toBe("held");
+      expect(anonInitHold.booking.skipInitialPayment).toBe(false);
+    }
+
+    // E) Distinct new account merged manually with manualWithTg preserves In1tial & payments
     const newAcct = await createManualClientWithPayment(db, { DB: db }, {
       alias: "Martín cuenta web",
       email: "martin.web@example.com",

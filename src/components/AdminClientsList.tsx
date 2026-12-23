@@ -43,14 +43,19 @@ export function AdminClientsList({
   const [mergeSourceId, setMergeSourceId] = useState<string | null>(null);
   const [mergeTargetId, setMergeTargetId] = useState<string>("");
 
-  const enriched = useMemo(
-    () =>
-      clients.map((c) => {
-        const pays = manualPayments.filter((p) => p.user_id === c.id);
-        return { client: c, pays, state: getClientState(c, pays) };
-      }),
-    [clients, manualPayments]
-  );
+  const enriched = useMemo(() => {
+    const tgCounts = new Map<string, number>();
+    for (const c of clients) {
+      const tg = (c.telegram_handle || "").trim().toLowerCase();
+      if (tg) tgCounts.set(tg, (tgCounts.get(tg) ?? 0) + 1);
+    }
+    return clients.map((c) => {
+      const pays = manualPayments.filter((p) => p.user_id === c.id);
+      const tg = (c.telegram_handle || "").trim().toLowerCase();
+      const possibleDuplicate = Boolean(tg && (tgCounts.get(tg) ?? 0) > 1);
+      return { client: c, pays, state: getClientState(c, pays), possibleDuplicate };
+    });
+  }, [clients, manualPayments]);
 
   const counts = useMemo(
     () => ({
@@ -131,7 +136,7 @@ export function AdminClientsList({
         </p>
       ) : (
         <ul className="divide-y divide-white/10">
-          {filteredClients.map(({ client: c, pays, state }) => {
+          {filteredClients.map(({ client: c, pays, state, possibleDuplicate }) => {
             const origins = Array.from(
               new Set(pays.map((p) => p.payment_origin).filter(Boolean))
             );
@@ -149,6 +154,11 @@ export function AdminClientsList({
                     {Boolean(c.initial_paid_at) && (
                       <span className="border border-gold bg-elevated px-2 py-0.5 text-xs font-medium text-gold">
                         In1tial pagado
+                      </span>
+                    )}
+                    {possibleDuplicate && (
+                      <span className="border border-amber-400/70 px-2 py-0.5 text-xs text-amber-200">
+                        Posible duplicado
                       </span>
                     )}
                     <span

@@ -1,22 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Cormorant_Garamond, Plus_Jakarta_Sans } from "next/font/google";
 import { SITE_CONFIG } from "@/data/site";
 import "./globals.css";
-
-const displayFont = Cormorant_Garamond({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  style: ["normal", "italic"],
-  variable: "--font-display",
-  display: "swap",
-});
-
-const sansFont = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 export const viewport: Viewport = {
   themeColor: "#09080a",
@@ -66,10 +50,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html
-      lang="es-AR"
-      className={`${displayFont.variable} ${sansFont.variable} dark`}
-    >
+    <html lang="es-AR" className="dark">
       <body className="min-h-screen bg-void text-ivory antialiased selection:bg-crimson/40">
         <a
           href="#contenido-principal"
