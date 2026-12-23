@@ -6,6 +6,7 @@ import {
 } from "./crypto";
 import {
   createSessionForUser,
+  findExistingUserByEmailOrTelegram,
   sanitizeEmail,
   sanitizeShortText,
   sanitizeTelegram,
@@ -229,12 +230,13 @@ export async function completePasskeyRegistration(
   };
 
   let userId = profile.userId;
-  if (profile.email) {
-    const existing = await db
-      .prepare("SELECT id FROM users WHERE email = ?")
-      .bind(profile.email)
-      .first<{ id: string }>();
-    if (existing) userId = existing.id;
+  const matchedUserId = await findExistingUserByEmailOrTelegram(
+    db,
+    profile.email,
+    profile.telegramHandle
+  );
+  if (matchedUserId) {
+    userId = matchedUserId;
   }
 
   const userExists = await db

@@ -384,6 +384,101 @@ export async function setClientInitialPaid(
   return { ok: true, userId: cleanUserId, initialPaidAt: nextPaidAt };
 }
 
+export async function mergeClientAccounts(
+  db: DbLike,
+  params: {
+    sourceUserId: string;
+    targetUserId: string;
+    adminEmail: string;
+    nowIso?: string;
+  }
+): Promise<
+  | { ok: true; targetUserId: string; mergedFromUserId: string }
+  | { ok: false; statusCode: 400 | 404; error: string }
+> {
+  const sourceId = (params.sourceUserId || "").trim();
+  const targetId = (params.targetUserId || "").trim();
+  if (!sourceId || !targetId) {
+    return { ok: false, statusCode: 400, error: "Elegí las dos fichas para vincular." };
+  }
+  if (sourceId === targetId) {
+    return { ok: false, statusCode: 400, error: "Elegí dos fichas distintas." };
+  }
+
+  type MergeUserRow = {
+    id: string;
+    email: string | null;
+    telegram_handle: string | null;
+    limits_notes: string;
+    initial_paid_at: string | null;
+    initial_paid_note: string;
+  };
+  const [source, target] = await Promise.all([
+    db
+      .prepare(
+        "SELECT id, email, telegram_handle, limits_notes, initial_paid_at, initial_paid_note FROM users WHERE id = ?"
+      )
+      .bind(sourceId)
+      .first<MergeUserRow>(),
+    db
+      .prepare(
+        "SELECT id, email, telegram_handle, limits_notes, initial_paid_at, initial_paid_note FROM users WHERE id = ?"
+      )
+      .bind(targetId)
+      .first<MergeUserRow>(),
+  ]);
+
+  if (!source || !target) {
+    return { ok: false, statusCode: 404, error: "Una de las fichas no existe." };
+  }
+
+  const nowIso = params.nowIso ?? new Date().toISOString();
+  const mergedInitialPaidAt =
+    source.initial_paid_at && target.initial_paid_at
+      ? source.initial_paid_at < target.initial_paid_at
+        ? source.initial_paid_at
+        : target.initial_paid_at
+      : target.initial_paid_at || source.initial_paid_at;
+  const mergedInitialNote = target.initial_paid_note || source.initial_paid_note || "";
+  const mergedTelegram = target.telegram_handle || source.telegram_handle || null;
+  const mergedEmail = target.email || source.email || null;
+  const mergedLimits =
+    target.limits_notes && source.limits_notes && target.limits_notes !== source.limits_notes
+      ? `${target.limits_notes}\n${source.limits_notes}`.slice(0, 600)
+      : target.limits_notes || source.limits_notes || "";
+
+  // Clear unique email on source before copying it to target (avoid UNIQUE conflict)
+  await db.batch([
+    db.prepare("UPDATE users SET email = NULL WHERE id = ?").bind(sourceId),
+    db
+      .prepare(
+        `UPDATE users
+         SET email = ?, telegram_handle = ?, limits_notes = ?,
+             initial_paid_at = ?, initial_paid_note = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(mergedEmail, mergedTelegram, mergedLimits, mergedInitialPaidAt, mergedInitialNote, nowIso, targetId),
+    db.prepare("UPDATE bookings SET user_id = ?, updated_at = ? WHERE user_id = ?").bind(targetId, nowIso, sourceId),
+    db.prepare("UPDATE manual_payments SET user_id = ? WHERE user_id = ?").bind(targetId, sourceId),
+    db.prepare("UPDATE webauthn_credentials SET user_id = ? WHERE user_id = ?").bind(targetId, sourceId),
+    db.prepare("UPDATE account_claim_tokens SET user_id = ? WHERE user_id = ?").bind(targetId, sourceId),
+    db.prepare("UPDATE magic_link_tokens SET user_id = ? WHERE user_id = ?").bind(targetId, sourceId),
+    db.prepare("UPDATE user_sessions SET user_id = ? WHERE user_id = ?").bind(targetId, sourceId),
+    db.prepare("DELETE FROM users WHERE id = ?").bind(sourceId),
+  ]);
+
+  await recordAdminAudit(db, {
+    adminEmail: params.adminEmail,
+    action: "merge_clients",
+    targetType: "user",
+    targetId: targetId,
+    details: { mergedFromUserId: sourceId },
+    nowIso,
+  });
+
+  return { ok: true, targetUserId: targetId, mergedFromUserId: sourceId };
+}
+
 export async function listManualClientsAndAudit(db: DbLike) {
   const [clients, payments, audit] = await Promise.all([
     db

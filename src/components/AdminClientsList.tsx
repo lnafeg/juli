@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { AdminConfirmButton } from "./AdminConfirmButton";
 import type { AdminClientRow, AdminManualPaymentRow } from "./AdminManualClients";
 
 type ClientStateFilter = "all" | "initial_paid" | "no_payment" | "paid_external" | "with_appointment";
@@ -27,6 +28,7 @@ interface AdminClientsListProps {
   manualPayments: AdminManualPaymentRow[];
   onRegenerateClaim: (userId: string) => Promise<void>;
   onToggleInitialPaid: (userId: string, paid: boolean) => Promise<void>;
+  onMergeClients: (sourceUserId: string, targetUserId: string) => Promise<void>;
 }
 
 export function AdminClientsList({
@@ -34,9 +36,12 @@ export function AdminClientsList({
   manualPayments,
   onRegenerateClaim,
   onToggleInitialPaid,
+  onMergeClients,
 }: AdminClientsListProps) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<ClientStateFilter>("all");
+  const [mergeSourceId, setMergeSourceId] = useState<string | null>(null);
+  const [mergeTargetId, setMergeTargetId] = useState<string>("");
 
   const enriched = useMemo(
     () =>
@@ -165,17 +170,40 @@ export function AdminClientsList({
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <button
-                    type="button"
-                    onClick={() => onToggleInitialPaid(c.id, !c.initial_paid_at)}
-                    className={`min-h-[44px] border px-3.5 text-xs font-medium ${
-                      c.initial_paid_at
-                        ? "hairline-subtle text-mist hover:border-ivory/40 hover:text-ivory"
-                        : "border-gold text-gold hover:bg-elevated"
-                    }`}
-                  >
-                    {c.initial_paid_at ? "Quitar In1tial" : "Marcar In1tial pagado"}
-                  </button>
+                  {c.initial_paid_at ? (
+                    <AdminConfirmButton
+                      label="Quitar In1tial"
+                      confirmLabel="Sí, quitar"
+                      className="min-h-[44px] border hairline-subtle px-3.5 text-xs font-medium text-mist hover:border-[#f87171] hover:text-[#fca5a5]"
+                      onConfirm={() => onToggleInitialPaid(c.id, false)}
+                    />
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onToggleInitialPaid(c.id, true)}
+                      className="min-h-[44px] border border-gold px-3.5 text-xs font-medium text-gold hover:bg-elevated"
+                    >
+                      Marcar In1tial pagado
+                    </button>
+                  )}
+                  {clients.length >= 2 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (mergeSourceId === c.id) {
+                          setMergeSourceId(null);
+                          setMergeTargetId("");
+                        } else {
+                          const firstOther = clients.find((x) => x.id !== c.id);
+                          setMergeSourceId(c.id);
+                          setMergeTargetId(firstOther?.id || "");
+                        }
+                      }}
+                      className="min-h-[44px] border hairline-subtle px-3.5 text-xs font-medium text-mist hover:border-gold hover:text-gold"
+                    >
+                      {mergeSourceId === c.id ? "Cerrar" : "Vincular / fusionar"}
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => onRegenerateClaim(c.id)}
@@ -184,6 +212,43 @@ export function AdminClientsList({
                     Nuevo enlace
                   </button>
                 </div>
+
+                {mergeSourceId === c.id && (
+                  <div className="mt-3 w-full space-y-2 border-l-2 border-gold bg-surface/70 px-4 py-3 text-xs">
+                    <p className="text-ivory">
+                      Unir «{c.alias}» con otra cuenta (conserva pagos, reservas e In1tial):
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        aria-label="Elegir cuenta destino"
+                        value={mergeTargetId}
+                        onChange={(e) => setMergeTargetId(e.target.value)}
+                        className="min-h-[42px] flex-1 border hairline-subtle bg-void px-3 text-xs text-ivory"
+                      >
+                        {clients
+                          .filter((other) => other.id !== c.id)
+                          .map((other) => (
+                            <option key={other.id} value={other.id}>
+                              {other.alias}
+                              {other.telegram_handle ? ` (${other.telegram_handle})` : ""}
+                              {other.email ? ` — ${other.email}` : ""}
+                            </option>
+                          ))}
+                      </select>
+                      <AdminConfirmButton
+                        label="Vincular"
+                        confirmLabel="Sí, fusionar"
+                        className="min-h-[42px] border border-gold bg-elevated px-4 text-xs font-medium text-gold"
+                        onConfirm={async () => {
+                          if (!mergeTargetId) return;
+                          await onMergeClients(c.id, mergeTargetId);
+                          setMergeSourceId(null);
+                          setMergeTargetId("");
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
               </li>
             );
           })}

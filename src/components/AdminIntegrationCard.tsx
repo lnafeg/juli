@@ -53,7 +53,11 @@ export function AdminIntegrationCard({
               {connected ? "Conectado" : "No conectado"}
             </span>
           </div>
-          <p className="text-sm text-mist">{guide.summary}</p>
+          <p className="text-sm text-mist">
+            {guide.id === "telegram" && connected
+              ? "Avisos por Telegram: conectado a Antonio (prueba). Cuando Juli entre, deberá abrir @goddess_juli_avisos_bot, pulsar Iniciar y cambiar el destino a su chat."
+              : guide.summary}
+          </p>
           {automation?.lastErrorLabel && (
             <p className="text-xs text-[#fca5a5]">{automation.lastErrorLabel}</p>
           )}

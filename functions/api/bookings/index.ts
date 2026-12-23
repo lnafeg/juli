@@ -61,7 +61,10 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
   });
 
   if (!result.ok) {
-    return jsonResponse({ error: result.error }, result.statusCode);
+    return jsonResponse(
+      { error: result.error, ...(result.code ? { code: result.code } : {}) },
+      result.statusCode
+    );
   }
 
   return jsonResponse({ ok: true, booking: result.booking }, 201);

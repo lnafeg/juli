@@ -37,7 +37,7 @@ const BASE_NOW_ISO = "2027-01-04T12:00:00.000Z";
 const TARGET_WEEK_START = "2027-01-04";
 const TARGET_SLOT_UTC = "2027-01-04T21:00:00.000Z";
 const SESSION_TYPE_ID = "st_videocall_intro";
-const THRONE_ITEM_NAME = "Videollamada 30 min con Juli";
+const THRONE_ITEM_NAME = "In1tial";
 
 describe("Cuentas post-pago (Magic Link + Passkey), Panel Admin (Cloudflare Access) y FX", () => {
   let db: TestD1Database;

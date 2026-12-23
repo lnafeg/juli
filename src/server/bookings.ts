@@ -286,7 +286,8 @@ export type CreateHoldResult =
     }
   | {
       ok: false;
-      statusCode: 400 | 404 | 409;
+      statusCode: 400 | 403 | 404 | 409;
+      code?: "initial_required";
       error: string;
     };
 
@@ -403,10 +404,22 @@ export async function createBookingHold(
     userHasInitialPaid = Boolean(uRow?.initial_paid_at);
   }
 
-  const isInitialOnlyItem =
-    sessionType.require_throne_tribute === 0 ||
+  const isInitialSession =
+    sessionType.require_throne_tribute !== 0 &&
     sessionType.throne_item_name.trim().toLowerCase() === "in1tial";
-  const skipInitialPayment = userHasInitialPaid && isInitialOnlyItem;
+  const hasExtraTariff = sessionType.require_throne_tribute !== 0 && !isInitialSession;
+
+  if (!userHasInitialPaid && !isInitialSession) {
+    return {
+      ok: false,
+      statusCode: 403,
+      code: "initial_required",
+      error:
+        "Primero necesitás pagar el In1tial (30,85 €) en Throne antes de reservar esta sesión.",
+    };
+  }
+
+  const skipInitialPayment = userHasInitialPaid && !hasExtraTariff;
   const initialStatus: "held" | "manual_review" = skipInitialPayment ? "manual_review" : "held";
   const reviewReason = skipInitialPayment
     ? "In1tial ya pagado — confirmar horario sin volver a cobrar In1tial"

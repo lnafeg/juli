@@ -211,6 +211,30 @@ export async function requestReturningLoginMagicLink(
   return { ok: true, ...(issued.devMagicToken ? { devMagicToken: issued.devMagicToken } : {}) };
 }
 
+export async function findExistingUserByEmailOrTelegram(
+  db: DbLike,
+  email?: string | null,
+  telegramHandle?: string | null
+): Promise<string | null> {
+  const cleanEmail = email ? sanitizeEmail(email) : null;
+  if (cleanEmail) {
+    const byEmail = await db
+      .prepare("SELECT id FROM users WHERE LOWER(email) = LOWER(?) LIMIT 1")
+      .bind(cleanEmail)
+      .first<{ id: string }>();
+    if (byEmail?.id) return byEmail.id;
+  }
+  const cleanTg = telegramHandle ? sanitizeTelegram(telegramHandle) : null;
+  if (cleanTg) {
+    const byTg = await db
+      .prepare("SELECT id FROM users WHERE LOWER(telegram_handle) = LOWER(?) LIMIT 1")
+      .bind(cleanTg)
+      .first<{ id: string }>();
+    if (byTg?.id) return byTg.id;
+  }
+  return null;
+}
+
 export async function consumeMagicLink(
   db: DbLike,
   rawToken: string,
@@ -259,13 +283,14 @@ export async function consumeMagicLink(
 
   let userId = row.user_id;
   if (!userId) {
-    const existingByEmail = await db
-      .prepare("SELECT id FROM users WHERE email = ?")
-      .bind(row.email)
-      .first<{ id: string }>();
+    const existingId = await findExistingUserByEmailOrTelegram(
+      db,
+      row.email,
+      row.pending_telegram
+    );
 
-    if (existingByEmail) {
-      userId = existingByEmail.id;
+    if (existingId) {
+      userId = existingId;
     } else {
       userId = randomId("usr");
       await db

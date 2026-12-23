@@ -13,8 +13,8 @@ import { createDateException, deleteSessionType, getAdminOverview, updateBooking
 import { claimAdminInvitation, createAdminInvitation, revokeAdminTarget, type GoogleVerifier } from "../server/admin-auth";
 import { claimOwnerBootstrap } from "../server/admin-bootstrap";
 import { createBookingHold, getWeeklyAvailability } from "../server/bookings";
-import { createManualClientWithPayment, listManualClientsAndAudit, setClientInitialPaid } from "../server/clients";
-import { getUserProfile } from "../server/account";
+import { createManualClientWithPayment, listManualClientsAndAudit, mergeClientAccounts, setClientInitialPaid } from "../server/clients";
+import { findExistingUserByEmailOrTelegram, getUserProfile } from "../server/account";
 import type { AppEnv } from "../server/types";
 import { TestD1Database } from "./d1-test-harness";
 
@@ -753,5 +753,125 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
     const approved = await updateBookingStatusByAdmin(db, "bk_init_1", "approve", BASE_NOW_ISO);
     expect(approved.ok).toBe(true);
     expect((await getUserProfile(db, freshUser.userId))?.initialPaid).toBe(true);
+
+    // 4. WITHOUT In1tial paid + session with its own tariff -> BLOCKED 403 (initial_required)
+    const blockedNoInit = await createBookingHold(db, {
+      sessionTypeId: paidSession.id,
+      slotStartUtc: paidSlot!.startUtc,
+      userId: client.userId === freshUser.userId ? null : null,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(blockedNoInit.ok).toBe(false);
+    if (!blockedNoInit.ok) {
+      expect(blockedNoInit.statusCode).toBe(403);
+      expect(blockedNoInit.code).toBe("initial_required");
+    }
+
+    // 5. Session whose own article IS In1tial: if client already paid In1tial -> NOT charged again!
+    const initSession = await upsertSessionType(db, {
+      title: "Acceso In1tial",
+      description: "Tributo inicial.",
+      durationMinutes: 15,
+      bufferMinutes: 0,
+      minNoticeHours: 1,
+      requireThroneTribute: true,
+      throneItemName: "In1tial",
+      throneItemUrl: "https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6",
+      expectedAmountMinor: 3085,
+      expectedCurrency: "EUR",
+      isActive: true,
+    });
+    expect(initSession.ok).toBe(true);
+    if (!initSession.ok) return;
+    await createDateException(db, {
+      sessionTypeId: initSession.id,
+      dateAr: "2027-01-15",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "20:00",
+      capacityOverride: 1,
+    });
+    const availInit = await getWeeklyAvailability(db, {
+      sessionTypeId: initSession.id,
+      weekStartAr: "2027-01-11",
+      nowIso: BASE_NOW_ISO,
+    });
+    const initSlot = availInit.days.find((d) => d.dateAr === "2027-01-15")?.slots[0];
+    expect(initSlot).toBeTruthy();
+
+    const skipInitHold = await createBookingHold(db, {
+      sessionTypeId: initSession.id,
+      slotStartUtc: initSlot!.startUtc,
+      userId: client.userId,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(skipInitHold.ok).toBe(true);
+    if (skipInitHold.ok) {
+      expect(skipInitHold.booking.status).toBe("manual_review");
+      expect(skipInitHold.booking.skipInitialPayment).toBe(true);
+    }
+
+    // 6. Auto-link by Telegram/email + manual merge preserving initialPaid & bookings
+    const manualWithTg = await createManualClientWithPayment(db, { DB: db }, {
+      alias: "Martín manual",
+      telegramHandle: "@MartinSub",
+      paidAt: "2027-01-02",
+      amountMinor: 3085,
+      currency: "EUR",
+      paymentOrigin: "Throne manual",
+      mode: "credit",
+      initialPaid: true,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(manualWithTg.ok).toBe(true);
+    if (!manualWithTg.ok) return;
+    const foundByTg = await findExistingUserByEmailOrTelegram(db, null, "@martinsub");
+    expect(foundByTg).toBe(manualWithTg.userId);
+
+    // Distinct new account (different email/tg) merged manually with manualWithTg
+    const newAcct = await createManualClientWithPayment(db, { DB: db }, {
+      alias: "Martín cuenta web",
+      email: "martin.web@example.com",
+      paidAt: "2027-01-03",
+      amountMinor: 5000,
+      currency: "EUR",
+      paymentOrigin: "Otro",
+      mode: "credit",
+      initialPaid: false,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(newAcct.ok).toBe(true);
+    if (!newAcct.ok) return;
+
+    const merged = await mergeClientAccounts(db, {
+      sourceUserId: manualWithTg.userId,
+      targetUserId: newAcct.userId,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(merged.ok).toBe(true);
+    const targetProf = await getUserProfile(db, newAcct.userId);
+    expect(targetProf?.initialPaid).toBe(true);
+    expect(targetProf?.telegramHandle?.toLowerCase()).toBe("@martinsub");
+    const targetPays = await db
+      .prepare("SELECT COUNT(*) AS cnt FROM manual_payments WHERE user_id = ?")
+      .bind(newAcct.userId)
+      .first<{ cnt: number }>();
+    expect(targetPays?.cnt).toBe(2);
+
+    // 7. UI guards: 2-tap confirmation for Quitar In1tial + explicit Telegram test wording
+    const clientsListSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminClientsList.tsx"),
+      "utf8"
+    );
+    expect(clientsListSrc).toContain('label="Quitar In1tial"');
+    expect(clientsListSrc).toContain("AdminConfirmButton");
+    const cardSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminIntegrationCard.tsx"),
+      "utf8"
+    );
+    expect(cardSrc).toContain("conectado a Antonio (prueba)");
   });
 });

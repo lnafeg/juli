@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Calendar, RefreshCw } from "lucide-react";
+import { LINKS } from "@/data/site";
 import { formatConvertedEstimate, useTributeCurrency } from "@/lib/currency-client";
 import { formatFriendlyTimezone } from "@/lib/timezone-label";
 import type { PublicSlotDTO } from "@/server/types";
@@ -88,6 +89,7 @@ export function BookingCalendar() {
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [needsInitialError, setNeedsInitialError] = useState(false);
   const [hold, setHold] = useState<ActiveHoldDTO | null>(null);
   const [remainingSec, setRemainingSec] = useState(0);
   const [clientInitialPaid, setClientInitialPaid] = useState(false);
@@ -187,6 +189,7 @@ export function BookingCalendar() {
     if (!selectedSlot || !activeType || submitting) return;
     setSubmitting(true);
     setSubmitError(null);
+    setNeedsInitialError(false);
 
     try {
       const res = await fetch("/api/bookings", {
@@ -199,8 +202,14 @@ export function BookingCalendar() {
           turnstileToken,
         }),
       });
-      const json = (await res.json()) as { ok?: boolean; booking?: ActiveHoldDTO; error?: string };
+      const json = (await res.json()) as {
+        ok?: boolean;
+        booking?: ActiveHoldDTO;
+        code?: string;
+        error?: string;
+      };
       if (!res.ok || !json.ok || !json.booking) {
+        if (json.code === "initial_required") setNeedsInitialError(true);
         setSubmitError(json.error || "No se pudo apartar la franja. Probá otro horario.");
         return;
       }
@@ -452,9 +461,19 @@ export function BookingCalendar() {
             </div>
 
             {submitError && (
-              <p role="alert" className="mt-4 border-l-2 border-crimson-bright bg-crimson/10 px-4 py-2.5 text-sm text-ivory">
-                {submitError}
-              </p>
+              <div role="alert" className="mt-4 space-y-2 border-l-2 border-crimson-bright bg-crimson/10 px-4 py-2.5 text-sm text-ivory">
+                <p>{submitError}</p>
+                {needsInitialError && (
+                  <a
+                    href={LINKS.throneInitial}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[42px] items-center bg-crimson px-4 text-xs font-semibold uppercase tracking-[0.12em] text-white hover:bg-[#dc1e63]"
+                  >
+                    Tributar In1tial (30,85 €) en Throne
+                  </a>
+                )}
+              </div>
             )}
 
             <div className="mt-6 flex flex-wrap gap-3">
