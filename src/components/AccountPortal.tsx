@@ -254,7 +254,7 @@ export function AccountPortal() {
     e.preventDefault();
     if (!bookingId.trim() || !statusToken.trim()) {
       setError(
-        "Usá el enlace directo que aparece después de confirmar tu pago, o desplegá «Tengo un código manual de reserva» para completarlo."
+        "Usá el enlace directo que aparece después de confirmar tu pago, o desplegá «Tengo un código de reserva» para completarlo."
       );
       return;
     }
@@ -454,8 +454,8 @@ export function AccountPortal() {
         Mi cuenta y acceso
       </h1>
       <p className="mt-3 text-sm leading-relaxed text-mist">
-        Podés reservar como invitado y activar tu cuenta después de pagar, o crearla antes de
-        reservar de forma opcional. Tener cuenta no da acceso a Juli ni prioridad hasta pagar.
+        Podés reservar sin cuenta y activarla después de pagar, o crearla antes de reservar de
+        forma opcional. Tener cuenta no te da acceso a mí ni prioridad hasta pagar.
       </p>
 
       {message && (

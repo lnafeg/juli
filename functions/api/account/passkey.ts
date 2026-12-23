@@ -77,7 +77,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     const ts = await verifyTurnstileToken(body.turnstileToken, ip, context.env);
     if (!ts.ok) {
       return jsonResponse(
-        { error: "Completá la verificación anti-bot antes de crear tu passkey.", code: ts.reason },
+        { error: "Completá la verificación de seguridad antes de activar huella / Face ID.", code: ts.reason },
         403
       );
     }
@@ -138,5 +138,5 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     );
   }
 
-  return jsonResponse({ error: "Acción passkey inválida." }, 400);
+  return jsonResponse({ error: "Acción de acceso inválida." }, 400);
 }

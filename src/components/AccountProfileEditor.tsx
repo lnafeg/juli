@@ -75,8 +75,8 @@ export function AccountProfileEditor({
         ) : (
           <span>
             Estado: <strong className="text-ivory">Cuenta básica sin privilegios</strong>. Tener
-            cuenta no da acceso a Juli ni prioridad en agenda hasta confirmar un tributo o reserva
-            en Throne.
+            cuenta no te da acceso a mí ni prioridad en la agenda hasta confirmar un tributo o
+            reserva en Throne.
           </span>
         )}
       </div>
@@ -199,8 +199,8 @@ export function AccountProfileEditor({
           Borrar cuenta y datos
         </h2>
         <p className="mt-2 text-xs leading-relaxed text-mist">
-          Elimina inmediatamente tu perfil, alias, email, Telegram, notas de límites, passkeys y
-          sesiones activas. Esta acción no se puede deshacer.
+          Elimina inmediatamente tu perfil, alias, email, Telegram, notas de límites, accesos con
+          huella / Face ID y sesiones activas. Esta acción no se puede deshacer.
         </p>
         {!confirmDelete ? (
           <button

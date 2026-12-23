@@ -55,7 +55,7 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
 
     // Telegram aparece solo como paso posterior al tributo con condición explícita
     const telegramChannel = CHANNELS.find((c) => c.id === "telegram");
-    expect(telegramChannel?.stepTag.toLowerCase()).toContain("post-tributo");
+    expect(telegramChannel?.stepTag.toLowerCase()).toContain("después de tributar");
     expect(telegramChannel?.conditionNote?.toLowerCase()).toContain("30,85 €");
   });
 
@@ -86,9 +86,9 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
     ]);
   });
 
-  it("conserva el tono rioplatense con voseo, placeholders marcados y cero emojis/slop", () => {
+  it("conserva el tono rioplatense con voseo, primera persona y cero emojis/slop", () => {
     expect(HERO_COPY.subtitle).toContain("Tributá");
-    expect(FINAL_DECREE_COPY.supporting.toLowerCase()).toContain("timewasters");
+    expect(FINAL_DECREE_COPY.supporting.toLowerCase()).toContain("perder el tiempo");
 
     const allCopy = JSON.stringify({
       SITE_CONFIG,
@@ -106,6 +106,10 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
     expect(HERO_COPY.subtitle).toContain("Princess is back");
     const realGoddessMatches = allCopy.match(/REAL GODDESS/gi) ?? [];
     expect(realGoddessMatches).toHaveLength(1);
+
+    // Prohibido lenguaje interno/redundante en copy público
+    expect(allCopy).not.toMatch(/manual|manualmente|post-tributo|doble j|\bTributes\b|enlaces m[áa]gicos|passkey/i);
+    expect(allCopy).not.toMatch(/Juli decide|Juli revisa|Zona habitual de Juli|sin tributo no|se ignora|[úu]nicamente despu[ée]s/i);
 
     // Bloqueo contra promesas no confirmadas, ubicaciones fijas transitorias y copy genérico antiguo
     expect(allCopy).not.toMatch(/humillaci[oó]n financiera/i);
@@ -184,13 +188,15 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
     );
     expect(heroCode).not.toContain("telegramHandle");
     expect(heroCode).not.toContain("@goddessjjuli");
-    expect(heroCode).toContain("Telegram se habilita únicamente después del tributo inicial con comprobante.");
+    expect(heroCode).toContain("Después de tributar, escribime por Telegram con el comprobante.");
 
     const calendarCode = fs.readFileSync(
       path.resolve(process.cwd(), "src/components/BookingCalendar.tsx"),
       "utf8"
     );
     expect(calendarCode).not.toContain("Mostramos directamente");
-    expect(calendarCode).toContain("Solo muestro los días que libero");
+    expect(calendarCode).toContain("Solo muestro los días que abro");
+    expect(calendarCode).toContain("Ahora mismo no tengo fechas abiertas");
+    expect(calendarCode).toContain("Cuando abra, aparecerán acá.");
   });
 });

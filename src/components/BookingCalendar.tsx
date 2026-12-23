@@ -232,13 +232,13 @@ export function BookingCalendar() {
         <div className="flex flex-col justify-between gap-4 border-b hairline-subtle pb-8 lg:flex-row lg:items-end">
           <div>
             <p className="text-xs font-medium uppercase tracking-[0.2em] text-gold">
-              Agenda liberada manualmente por Juli
+              Fechas que abro
             </p>
             <h2 className="mt-2 font-display text-3xl font-medium tracking-tight text-ivory sm:text-5xl">
-              Próximas fechas disponibles
+              Próximas fechas
             </h2>
             <p className="mt-2 text-xs text-mist">
-              Solo muestro los días que libero en los próximos {horizonDays} días.
+              Solo muestro los días que abro en los próximos {horizonDays} días.
             </p>
           </div>
 
@@ -247,7 +247,7 @@ export function BookingCalendar() {
               Tu hora local: <strong className="text-ivory">{friendlyVisitorTz}</strong>
             </p>
             <p>
-              Zona habitual de Juli:{" "}
+              Mi zona:{" "}
               <strong className="text-ivory">{hostZoneDisplay}</strong>
             </p>
             {data?.travelNotice && (
@@ -287,7 +287,7 @@ export function BookingCalendar() {
                   <p className="mt-2 text-sm leading-relaxed text-mist">{st.description}</p>
                   {isSelected && sessionEstimate && (
                     <p className="mt-2 text-xs text-mist">
-                      Aprox. {sessionEstimate} (referencial; Throne cobra el importe del artículo).
+                      Aprox. {sessionEstimate} (el cobro final lo procesa Throne).
                     </p>
                   )}
                 </button>
@@ -299,7 +299,7 @@ export function BookingCalendar() {
         {data && data.sessionTypes.length > 0 && visibleDays.length > 0 && (
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 text-xs text-mist">
             <p className="text-ivory">
-              {visibleDays.length} {visibleDays.length === 1 ? "fecha liberada" : "fechas liberadas"}
+              {visibleDays.length} {visibleDays.length === 1 ? "fecha abierta" : "fechas abiertas"}
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
@@ -328,11 +328,10 @@ export function BookingCalendar() {
           visibleDays.length === 0 ? (
             <div className="mt-8 border hairline-subtle bg-void/85 p-8 text-center">
               <p className="font-display text-2xl text-ivory">
-                Por ahora no hay fechas liberadas
+                Ahora mismo no tengo fechas abiertas
               </p>
               <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-mist">
-                Juli va abriendo días puntuales según su agenda (dentro de los próximos {horizonDays}{" "}
-                días). Volvé pronto para ver nuevos horarios disponibles.
+                Cuando abra, aparecerán acá.
               </p>
             </div>
           ) : (
@@ -394,7 +393,7 @@ export function BookingCalendar() {
                               <span className={`h-2 w-2 shrink-0 rounded-full ${dotClass}`} aria-hidden="true" />
                             </span>
                             <span className="text-[11px] text-mist tabular-nums">
-                              Juli {slot.startTimeAr} · {badge}
+                              Mi hora {slot.startTimeAr} · {badge}
                             </span>
                           </button>
                         );
@@ -420,7 +419,7 @@ export function BookingCalendar() {
                 <p className="mt-2 text-sm text-mist">
                   Tu hora:{" "}
                   <strong className="text-ivory">{formatLocalTime(selectedSlot.startUtc, visitorTz)}</strong>{" "}
-                  ({friendlyVisitorTz}) · Hora de Juli (
+                  ({friendlyVisitorTz}) · Mi hora (
                   {selectedSlot.hostLocationLabel || data?.hostLocationLabel || friendlyHostTz}):{" "}
                   <strong className="text-ivory">{selectedSlot.startTimeAr}</strong> · Duración:{" "}
                   <strong className="text-ivory">{activeType.durationMinutes} min</strong>

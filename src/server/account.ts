@@ -107,7 +107,7 @@ export async function requestPostPaymentMagicLink(
   const nowIso = input.nowIso ?? new Date().toISOString();
   const email = sanitizeEmail(input.email);
   if (!email) {
-    return { ok: false, statusCode: 400, error: "Ingresá un email válido para recibir el enlace mágico." };
+    return { ok: false, statusCode: 400, error: "Ingresá un email válido para recibir el enlace." };
   }
 
   const check = await verifyConfirmedBookingOwnership(db, input.bookingId, input.statusToken);
@@ -220,7 +220,7 @@ export async function consumeMagicLink(
   | { ok: false; statusCode: 400 | 401; error: string }
 > {
   if (!rawToken || rawToken.length < 16) {
-    return { ok: false, statusCode: 400, error: "Enlace mágico inválido." };
+    return { ok: false, statusCode: 400, error: "Enlace inválido." };
   }
 
   const tokenHash = await sha256Hex(rawToken.trim());
@@ -241,7 +241,7 @@ export async function consumeMagicLink(
     }>();
 
   if (!row || row.used_at !== null || row.expires_at <= nowIso) {
-    return { ok: false, statusCode: 401, error: "Este enlace mágico ya fue usado o expiró." };
+    return { ok: false, statusCode: 401, error: "Este enlace ya fue usado o expiró." };
   }
 
   const consume = await db
@@ -254,7 +254,7 @@ export async function consumeMagicLink(
     .run();
 
   if (consume.meta.changes !== 1) {
-    return { ok: false, statusCode: 401, error: "Este enlace mágico ya fue consumido." };
+    return { ok: false, statusCode: 401, error: "Este enlace ya fue consumido." };
   }
 
   let userId = row.user_id;

@@ -319,7 +319,7 @@ export async function createBookingHold(
     return {
       ok: false,
       statusCode: 409,
-      error: "Esta sesión todavía no tiene un artículo real de Throne configurado.",
+      error: "Esta sesión todavía no tiene un artículo de Throne configurado.",
     };
   }
 

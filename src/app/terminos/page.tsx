@@ -31,22 +31,21 @@ export default function TermsPage() {
         </section>
 
         <section className="border hairline-subtle bg-surface p-6">
-          <h2 className="text-base font-semibold text-ivory">2. Tributo inicial y conversión orientativa</h2>
+          <h2 className="text-base font-semibold text-ivory">2. Tributo inicial y conversión aproximada</h2>
           <p className="mt-2">
-            El tributo inicial oficial corresponde al artículo «In1tial» (30,85 €) a través de
-            Throne. Cualquier conversión de moneda mostrada en la página es meramente orientativa;
-            el importe efectivo cobrado es el indicado y procesado por Throne.
+            El tributo inicial corresponde al artículo «In1tial» (30,85 €) en Throne. Cualquier
+            conversión de moneda que ves en la página es aprox.; el importe efectivo cobrado es el
+            que indica y procesa Throne.
           </p>
         </section>
 
         <section className="border hairline-subtle bg-surface p-6">
-          <h2 className="text-base font-semibold text-ivory">3. Reservas, expiración y cuenta opcional</h2>
+          <h2 className="text-base font-semibold text-ivory">3. Reservas, vencimiento y cuenta opcional</h2>
           <p className="mt-2">
             Al elegir una franja en la agenda se bloquea un cupo por 15 minutos. Si no se confirma
-            el pago con el código único antes del vencimiento, el cupo se libera automáticamente.
-            Crear una cuenta opcional antes de reservar no otorga acceso a Juli ni prioridad hasta
-            confirmar un pago. Las condiciones particulares se acuerdan en privado tras el tributo
-            inicial.
+            el pago con el código antes del vencimiento, el cupo se libera solo. Crear una cuenta
+            opcional antes de reservar no te da acceso a mí ni prioridad hasta confirmar un pago.
+            Los detalles se acuerdan en privado después de tributar.
           </p>
         </section>
       </div>
