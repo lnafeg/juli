@@ -52,7 +52,7 @@ export function AdminBookingsTab({
         <div>
           <h2 className="font-display text-3xl text-ivory">Reservas</h2>
           <p className="mt-1 text-sm text-mist">
-            Registrarse por la web no da privilegios hasta que exista un pago confirmado.
+            Pagos, comprobantes y confirmaciones.
           </p>
         </div>
         <label className="block min-w-[240px] text-xs text-mist">
