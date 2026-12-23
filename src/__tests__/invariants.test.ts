@@ -177,5 +177,20 @@ describe("Invariantes de negocio, embudo, fotos y diseño (Parte 1)", () => {
     );
     expect(miAccesoPage).toContain("Mi cuenta y acceso");
     expect(miAccesoPage.toLowerCase()).not.toContain("post-pago");
+
+    const heroCode = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/HeroStage.tsx"),
+      "utf8"
+    );
+    expect(heroCode).not.toContain("telegramHandle");
+    expect(heroCode).not.toContain("@goddessjjuli");
+    expect(heroCode).toContain("Telegram se habilita únicamente después del tributo inicial con comprobante.");
+
+    const calendarCode = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/BookingCalendar.tsx"),
+      "utf8"
+    );
+    expect(calendarCode).not.toContain("Mostramos directamente");
+    expect(calendarCode).toContain("Solo muestro los días que libero");
   });
 });

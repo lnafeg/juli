@@ -212,6 +212,15 @@ export function BookingCalendar() {
 
   const friendlyVisitorTz = formatFriendlyTimezone(visitorTz);
   const friendlyHostTz = formatFriendlyTimezone(data?.hostTimezone || "America/Argentina/Buenos_Aires");
+  const hostZoneDisplay = (() => {
+    const label = data?.hostLocationLabel?.trim() || "";
+    const parts = friendlyHostTz.split(" · ");
+    const formattedTz = parts.length === 2 ? `${parts[1]}, ${parts[0]}` : friendlyHostTz;
+    if (!label || friendlyHostTz.toLowerCase().includes(label.toLowerCase())) {
+      return formattedTz;
+    }
+    return `${label} (${formattedTz})`;
+  })();
   const horizonDays = data?.maxDaysAhead ?? (data?.maxWeeksAhead ? data.maxWeeksAhead * 7 : 56);
 
   return (
@@ -229,7 +238,7 @@ export function BookingCalendar() {
               Próximas fechas disponibles
             </h2>
             <p className="mt-2 text-xs text-mist">
-              Mostramos directamente los días liberados por Juli en los próximos {horizonDays} días.
+              Solo muestro los días que libero en los próximos {horizonDays} días.
             </p>
           </div>
 
@@ -239,10 +248,7 @@ export function BookingCalendar() {
             </p>
             <p>
               Zona habitual de Juli:{" "}
-              <strong className="text-ivory">
-                {data?.hostLocationLabel ? `${data.hostLocationLabel} · ` : ""}
-                {friendlyHostTz}
-              </strong>
+              <strong className="text-ivory">{hostZoneDisplay}</strong>
             </p>
             {data?.travelNotice && (
               <p className="mt-1 border-l-2 border-gold pl-2.5 text-xs text-gold">

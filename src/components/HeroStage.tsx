@@ -197,8 +197,7 @@ export function HeroStage({ ready }: HeroStageProps) {
           </motion.div>
 
           <p className="mt-4 text-xs leading-relaxed text-mist">
-            Telegram ({SITE_CONFIG.telegramHandle}) se habilita únicamente después
-            del tributo inicial con comprobante.
+            Telegram se habilita únicamente después del tributo inicial con comprobante.
           </p>
         </div>
 
