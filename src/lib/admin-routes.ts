@@ -10,7 +10,7 @@ export type AdminTabId =
 
 export const ADMIN_TAB_PATHS: Record<AdminTabId, string> = {
   today: "/admin/hoy/",
-  setup: "/admin/puesta-en-marcha/",
+  setup: "/admin/configuracion/",
   sessions: "/admin/sesiones/",
   agenda: "/admin/agenda/",
   bookings: "/admin/reservas/",
@@ -23,6 +23,7 @@ const LEGACY_TAB_MAP: Record<string, AdminTabId> = {
   today: "today",
   hoy: "today",
   setup: "setup",
+  configuracion: "setup",
   "puesta-en-marcha": "setup",
   sessions: "sessions",
   sesiones: "sessions",
@@ -53,6 +54,13 @@ export function resolveAdminTabFromLocation(
   }
 
   const cleanPath = (pathname || "/admin/").replace(/\/+$/, "").toLowerCase();
+  if (cleanPath === "/admin/puesta-en-marcha") {
+    return {
+      tab: "setup",
+      shouldNormalizeUrl: true,
+      canonicalPath: ADMIN_TAB_PATHS.setup,
+    };
+  }
   for (const [id, routePath] of Object.entries(ADMIN_TAB_PATHS) as Array<[AdminTabId, string]>) {
     if (cleanPath === routePath.replace(/\/+$/, "")) {
       return {

@@ -37,7 +37,6 @@ export interface ReadinessItem {
   statusLabel: string;
   detail: string;
   group: "manual" | "public_auto";
-  owner: "Juli" | "Antonio" | "Configuración externa";
   targetTab?: "agenda" | "sessions" | "access" | "tutorial" | null;
 }
 
@@ -49,6 +48,7 @@ export interface SetupStatusDTO {
   environmentKind: "preview" | "production";
   siteHost: string;
   missingNotices: string[];
+  varStatus: Record<string, boolean>;
   readiness: ReadinessItem[];
   automations: AutomationHealthItem[];
   productionBlockers: Array<{
@@ -351,7 +351,6 @@ export async function computeSetupStatus(
           ? `${activeReadySessions.length} de ${opts.sessionTypes.length} sesiones listas y activas.`
           : `Hay ${opts.sessionTypes.length} sesiones cargadas, pero ninguna completa y activa todavía.`,
       group: "manual",
-      owner: "Juli",
       targetTab: "sessions",
     },
     {
@@ -366,28 +365,26 @@ export async function computeSetupStatus(
             : `Tenés ${openDatesCount} fechas próximas liberadas.`
           : "No liberaste fechas próximas todavía (el horario fijo semanal está apagado por defecto).",
       group: "manual",
-      owner: "Juli",
       targetTab: "agenda",
     },
     {
       id: "juli_account",
-      label: "Cuenta de administradora de Juli",
+      label: "Cuenta principal activa",
       ready: !siteInfo.isPreview && adminAccountCount > 0,
       statusLabel:
         !siteInfo.isPreview && adminAccountCount > 0
           ? "Listo"
           : siteInfo.isPreview
-            ? "Se invita en producción"
+            ? "Se activa en producción"
             : "Pendiente",
       detail: siteInfo.isPreview
         ? adminAccountCount > 0
-          ? `Entorno de pruebas (${adminAccountCount === 1 ? "1 cuenta de prueba activa" : `${adminAccountCount} cuentas de prueba activas`}). La invitación real de Juli se genera solo en producción.`
-          : "La invitación real de Juli se genera solo en producción y sobre el dominio definitivo."
+          ? `Entorno de pruebas (${adminAccountCount === 1 ? "1 cuenta de prueba activa" : `${adminAccountCount} cuentas de prueba activas`}). La cuenta definitiva se activa en producción.`
+          : "La cuenta definitiva se activa en producción."
         : adminAccountCount > 0
           ? "Hay al menos una cuenta administradora activa."
-          : "Todavía no se activó la invitación de Juli en producción.",
+          : "Todavía no se activó la cuenta administradora en producción.",
       group: "manual",
-      owner: "Antonio",
       targetTab: "access",
     },
     {
@@ -407,7 +404,6 @@ export async function computeSetupStatus(
           ? "Ninguna sesión requiere artículo de Throne en este momento."
           : `${throneItemReadyCount} de ${throneRequiringSessions.length} sesiones tienen nombre, enlace /item/… e importe exacto.`,
       group: "public_auto",
-      owner: "Juli",
       targetTab: "sessions",
     },
     {
@@ -420,9 +416,8 @@ export async function computeSetupStatus(
           ? "Se recibió y verificó al menos un webhook firmado de Throne."
           : throneStatus === "configured_untested"
             ? "Clave pública cargada en Cloudflare; falta hacer la compra real de prueba con y sin código."
-            : "Sin configurar: mientras tanto, confirmás los pagos y comprobantes manualmente desde Reservas.",
+            : "Sin configurar: mientras tanto, confirmás los pagos y comprobantes desde Reservas.",
       group: "public_auto",
-      owner: "Configuración externa",
       targetTab: null,
     },
     {
@@ -437,7 +432,6 @@ export async function computeSetupStatus(
             ? "Las claves están cargadas en Cloudflare; falta ejecutar la prueba segura abajo."
             : "Sin configurar: revisá las reservas directamente dentro de este panel.",
       group: "public_auto",
-      owner: "Configuración externa",
       targetTab: null,
     },
     {
@@ -452,9 +446,8 @@ export async function computeSetupStatus(
           ? "Envío de correos verificado y operativo."
           : emailStatus === "configured_untested"
             ? "Las claves están cargadas en Cloudflare; falta ejecutar la prueba segura abajo."
-            : "No disponible sin dominio propio verificado. Recuperación manual con Google o enlace desde el panel.",
+            : "No disponible sin dominio propio verificado. Recuperación con Google o enlace desde el panel.",
       group: "public_auto",
-      owner: "Configuración externa",
       targetTab: null,
     },
     {
@@ -464,9 +457,8 @@ export async function computeSetupStatus(
       statusLabel: siteInfo.isCustomDomain ? "Listo" : "Pendiente",
       detail: siteInfo.isCustomDomain
         ? `Publicada en ${siteInfo.host}.`
-        : `Actualmente en ${siteInfo.host}. Cuando exista dominio propio, se podrá conectar y habilitar correo verificado.`,
+        : `Actualmente en ${siteInfo.host}. Cuando conectes tu dominio propio, podés habilitar correo verificado.`,
       group: "public_auto",
-      owner: "Antonio",
       targetTab: null,
     },
   ];
@@ -530,6 +522,20 @@ export async function computeSetupStatus(
     },
   ];
 
+  const varStatus: Record<string, boolean> = {
+    THRONE_PUBLIC_KEY_HEX: throneConfigured,
+    TELEGRAM_BOT_TOKEN: Boolean(env.TELEGRAM_BOT_TOKEN?.trim()),
+    TELEGRAM_ADMIN_CHAT_ID: Boolean(env.TELEGRAM_ADMIN_CHAT_ID?.trim()),
+    RESEND_API_KEY: Boolean(env.RESEND_API_KEY?.trim()),
+    RESEND_FROM_EMAIL: Boolean(env.RESEND_FROM_EMAIL?.trim()),
+    SITE_URL: Boolean(env.SITE_URL?.trim()),
+    NEXT_PUBLIC_SITE_URL: Boolean(env.SITE_URL?.trim()),
+    GOOGLE_OAUTH_CLIENT_ID: Boolean(env.GOOGLE_OAUTH_CLIENT_ID?.trim()),
+    TURNSTILE_SECRET_KEY: Boolean(env.TURNSTILE_SECRET_KEY?.trim()),
+    OWNER_ADMIN_EMAIL: Boolean(env.OWNER_ADMIN_EMAIL?.trim()),
+    ALLOW_DEV_ADMIN_BYPASS: env.ALLOW_DEV_ADMIN_BYPASS?.trim().toLowerCase() === "false",
+  };
+
   return {
     mode,
     modeLabel,
@@ -538,6 +544,7 @@ export async function computeSetupStatus(
     environmentKind: siteInfo.isPreview ? "preview" : "production",
     siteHost: siteInfo.host,
     missingNotices,
+    varStatus,
     readiness,
     automations,
     productionBlockers,

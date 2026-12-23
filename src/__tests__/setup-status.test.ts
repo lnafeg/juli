@@ -219,9 +219,9 @@ describe("Puesta en marcha, estados de automatización y pruebas seguras", () =>
     expect(claimSrc).toContain("processOutbox");
   });
 
-  it("resuelve rutas amigables del panel, normaliza ?tab= y expone grupo/responsable sin correo disponible", async () => {
+  it("resuelve rutas amigables del panel, normaliza ?tab= y /admin/puesta-en-marcha/ y oculta secretos y referencias a Antonio", async () => {
     expect(ADMIN_TAB_PATHS.today).toBe("/admin/hoy/");
-    expect(ADMIN_TAB_PATHS.setup).toBe("/admin/puesta-en-marcha/");
+    expect(ADMIN_TAB_PATHS.setup).toBe("/admin/configuracion/");
     expect(ADMIN_TAB_PATHS.sessions).toBe("/admin/sesiones/");
     expect(ADMIN_TAB_PATHS.agenda).toBe("/admin/agenda/");
     expect(ADMIN_TAB_PATHS.bookings).toBe("/admin/reservas/");
@@ -234,6 +234,11 @@ describe("Puesta en marcha, estados de automatización y pruebas seguras", () =>
       shouldNormalizeUrl: true,
       canonicalPath: "/admin/agenda/",
     });
+    expect(resolveAdminTabFromLocation("/admin/puesta-en-marcha/", "")).toEqual({
+      tab: "setup",
+      shouldNormalizeUrl: true,
+      canonicalPath: "/admin/configuracion/",
+    });
     expect(resolveAdminTabFromLocation("/admin/tutorial/", "")).toEqual({
       tab: "tutorial",
       shouldNormalizeUrl: false,
@@ -244,6 +249,7 @@ describe("Puesta en marcha, estados de automatización y pruebas seguras", () =>
     const emailItem = overview.setupStatus.readiness.find((r) => r.id === "email");
     expect(emailItem?.statusLabel).toBe("No disponible sin dominio propio");
     expect(overview.setupStatus.readiness.every((r) => r.group === "manual" || r.group === "public_auto")).toBe(true);
-    expect(overview.setupStatus.readiness.every((r) => Boolean(r.owner))).toBe(true);
+    expect(JSON.stringify(overview.setupStatus)).not.toMatch(/Antonio/i);
+    expect(Object.values(overview.setupStatus.varStatus).every((v) => typeof v === "boolean")).toBe(true);
   });
 });
