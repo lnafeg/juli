@@ -38,7 +38,7 @@ export async function getAdminOverview(
     anyConfigured: telegramConfigured || emailConfigured,
   };
 
-  const [hostSettings, sessionTypes, templates, exceptions, bookings, webhookEvents, outbox] =
+  const [hostSettings, sessionTypes, templates, exceptions, bookings, webhookEvents, outbox, bookingCounts] =
     await Promise.all([
       readHostSettings(db),
       db.prepare("SELECT * FROM session_types ORDER BY created_at ASC").all<SessionTypeRecord>(),
@@ -63,7 +63,16 @@ export async function getAdminOverview(
            ORDER BY created_at DESC LIMIT 50`
         )
         .all(),
+      db
+        .prepare("SELECT session_type_id, COUNT(*) AS cnt FROM bookings GROUP BY session_type_id")
+        .all<{ session_type_id: string; cnt: number }>()
+        .catch(() => ({ results: [] })),
     ]);
+
+  const bookingsCountMap = new Map<string, number>();
+  for (const row of bookingCounts.results) {
+    bookingsCountMap.set(row.session_type_id, Number(row.cnt));
+  }
 
   const setupStatus = await computeSetupStatus(db, env, {
     hostTimezone: hostSettings.hostTimezone,
@@ -75,7 +84,10 @@ export async function getAdminOverview(
     notificationsConfig,
     setupStatus,
     hostSettings,
-    sessionTypes: sessionTypes.results,
+    sessionTypes: sessionTypes.results.map((st) => ({
+      ...st,
+      bookings_count: bookingsCountMap.get(st.id) ?? 0,
+    })),
     templates: templates.results,
     exceptions: exceptions.results,
     bookings: bookings.results.map((b) => ({
@@ -313,6 +325,55 @@ export async function upsertSessionType(
     .run();
 
   return { ok: true, id };
+}
+
+export async function deleteSessionType(
+  db: DbLike,
+  id: string
+): Promise<{ ok: true; id: string } | { ok: false; statusCode: 400 | 404 | 409; error: string }> {
+  const cleanId = (id || "").trim();
+  if (!cleanId) {
+    return { ok: false, statusCode: 400, error: "Falta el ID de la sesión." };
+  }
+
+  const existing = await db
+    .prepare("SELECT id FROM session_types WHERE id = ?")
+    .bind(cleanId)
+    .first<{ id: string }>();
+  if (!existing) {
+    return { ok: false, statusCode: 404, error: "Sesión no encontrada." };
+  }
+
+  const countRow = await db
+    .prepare("SELECT COUNT(*) AS cnt FROM bookings WHERE session_type_id = ?")
+    .bind(cleanId)
+    .first<{ cnt: number }>();
+  if (Number(countRow?.cnt ?? 0) > 0) {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: "Esta sesión tiene reservas registradas. Pausala o archivala para conservar el historial.",
+    };
+  }
+
+  const res = await db
+    .prepare(
+      `DELETE FROM session_types
+       WHERE id = ?
+         AND NOT EXISTS (SELECT 1 FROM bookings WHERE session_type_id = ?)`
+    )
+    .bind(cleanId, cleanId)
+    .run();
+
+  if (res.meta.changes === 0) {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: "Esta sesión tiene reservas registradas. Pausala o archivala para conservar el historial.",
+    };
+  }
+
+  return { ok: true, id: cleanId };
 }
 
 export async function createWeeklyTemplate(

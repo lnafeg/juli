@@ -17,6 +17,7 @@ export interface AdminSessionType {
   expected_amount_minor: number;
   expected_currency: string;
   is_active: number;
+  bookings_count?: number;
 }
 
 export interface AdminTemplate {

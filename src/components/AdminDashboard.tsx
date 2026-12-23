@@ -421,7 +421,7 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
                     : "hairline-subtle text-mist hover:text-ivory"
                 }`}
               >
-                Integraciones y claves
+                Integraciones
               </button>
               <button
                 type="button"
