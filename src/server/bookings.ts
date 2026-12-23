@@ -415,7 +415,7 @@ export async function createBookingHold(
       statusCode: 403,
       code: "initial_required",
       error:
-        "Primero necesitás pagar el In1tial (30,85 €) en Throne antes de reservar esta sesión.",
+        "Primero tributá el In1tial (30,85 €) en Throne y mandame el comprobante por Telegram para que yo te lo marque. Después vas a poder reservar cualquier fecha abierta.",
     };
   }
 
