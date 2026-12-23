@@ -95,7 +95,7 @@ export function AdminClientsList({
       <div>
         <h3 className="font-display text-3xl text-ivory">Clientes registrados</h3>
         <p className="mt-1 text-sm text-mist">
-          Registrarse por la web no da acceso ni prioridad hasta que exista un pago confirmado.
+          Fichas registradas, estado de In1tial y vinculación manual.
         </p>
       </div>
 

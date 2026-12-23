@@ -102,17 +102,6 @@ export function AdminTutorialPanel({ onNavigate }: AdminTutorialPanelProps) {
           </li>
         ))}
       </ol>
-
-      <section className="border-l-2 border-gold bg-surface/60 px-6 py-5">
-        <p className="text-xs uppercase tracking-[0.18em] text-gold">Recordatorio</p>
-        <h3 className="mt-1 font-display text-3xl text-ivory">
-          Primero tributo en Throne, después Telegram con comprobante
-        </h3>
-        <p className="mt-2 max-w-3xl text-sm leading-relaxed text-ivory/90">
-          El tributo inicial da acceso a que te tenga en cuenta. Vos decidís si hay sesión, cuánto
-          dura y si pedís más tributos durante la atención.
-        </p>
-      </section>
     </div>
   );
 }
