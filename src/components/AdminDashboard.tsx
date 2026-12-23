@@ -201,7 +201,7 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
     { id: "bookings", label: "Reservas", count: reviewCount || undefined },
     { id: "clients", label: "Clientes", count: data?.clients?.length || undefined },
     { id: "sessions", label: "Sesiones y tributo", count: sessionsPendingCount || undefined },
-    { id: "setup", label: "Puesta en marcha" },
+    { id: "setup", label: "Configuración" },
     { id: "access", label: "Accesos" },
     { id: "tutorial", label: "Tutorial" },
   ];
@@ -427,6 +427,7 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
               {tab === "setup" && data.setupStatus && (
                 <AdminSetupPanel
                   setupStatus={data.setupStatus}
+                  hostSettings={data.hostSettings}
                   onNavigate={(next) => navigateTab(next)}
                   onFeedback={setFeedback}
                   onRefresh={loadOverview}

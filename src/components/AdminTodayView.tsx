@@ -99,7 +99,7 @@ export function AdminTodayView({
         </h3>
         <p className="text-sm text-mist">
           {setupStatus
-            ? `Puesta en marcha: ${setupStatus.readyCount} de ${setupStatus.totalCount} listas. Seguís pudiendo operar manualmente.`
+            ? `Configuración: ${setupStatus.readyCount} de ${setupStatus.totalCount} listas. Seguís pudiendo operar manualmente.`
             : "Completá sesiones, activá una y liberá fechas. Seguís pudiendo operar manualmente."}
         </p>
       </div>
@@ -108,7 +108,7 @@ export function AdminTodayView({
         onClick={() => onNavigate("setup")}
         className="min-h-[44px] border hairline-gold px-4 text-sm font-medium text-gold hover:bg-elevated"
       >
-        Abrir Puesta en marcha
+        Abrir Configuración
       </button>
     </section>
   );
@@ -142,7 +142,7 @@ export function AdminTodayView({
         </div>
       </header>
 
-      {/* Los bloques operativos van primero; puesta en marcha queda arriba solo si aún no hay sesiones listas */}
+      {/* Los bloques operativos van primero; configuración queda arriba solo si aún no hay sesiones listas */}
       {!hasReadySession && setupSection}
 
       {/* Tres bloques editoriales separados por filetes finos */}
