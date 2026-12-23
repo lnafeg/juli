@@ -7,9 +7,31 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "goddess-juli-db-preview",
-      "database_id": "e314191a-da42-4a28-852a-8a5a0d24ea26",
+      "database_name": "goddess-juli-db-prod",
+      "database_id": "812b3248-1d51-47a6-ad52-8b2b31273712",
       "migrations_dir": "migrations"
     }
-  ]
+  ],
+  "env": {
+    "preview": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "goddess-juli-db-preview",
+          "database_id": "e314191a-da42-4a28-852a-8a5a0d24ea26",
+          "migrations_dir": "migrations"
+        }
+      ]
+    },
+    "production": {
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "goddess-juli-db-prod",
+          "database_id": "812b3248-1d51-47a6-ad52-8b2b31273712",
+          "migrations_dir": "migrations"
+        }
+      ]
+    }
+  }
 }
