@@ -238,7 +238,7 @@ export function BookingCalendar() {
               Próximas fechas
             </h2>
             <p className="mt-2 text-xs text-mist">
-              Solo muestro los días que abro en los próximos {horizonDays} días.
+              {`Solo muestro los días que abro en los próximos ${horizonDays} días.`}
             </p>
           </div>
 
@@ -247,7 +247,7 @@ export function BookingCalendar() {
               Tu hora local: <strong className="text-ivory">{friendlyVisitorTz}</strong>
             </p>
             <p>
-              Mi zona:{" "}
+              {"Mi zona: "}
               <strong className="text-ivory">{hostZoneDisplay}</strong>
             </p>
             {data?.travelNotice && (

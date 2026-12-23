@@ -85,10 +85,13 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
           if (resp.credential) void handleGoogleLogin(resp.credential);
         },
       });
-      const btnWidth = Math.max(220, Math.min(320, el.clientWidth || 280));
+      const availableWidth = Math.floor(el.parentElement?.getBoundingClientRect().width || el.clientWidth || 280);
+      const btnWidth = Math.max(200, Math.min(360, availableWidth - 2));
       window.google.accounts.id.renderButton(el, {
         theme: "filled_black",
         size: "large",
+        shape: "rectangular",
+        logo_alignment: "left",
         text: "continue_with",
         width: btnWidth,
       });
@@ -225,10 +228,13 @@ export function AdminLoginGate({ authError, onAuthenticated }: AdminLoginGatePro
           {googleClientId && (
             <div className="space-y-2.5 border-b hairline-subtle pb-5">
               <p className="text-xs font-medium text-gold">Opción recomendada (un toque):</p>
-              <div
-                id="google-admin-login-btn"
-                className="flex min-h-[44px] w-full max-w-full justify-start overflow-hidden"
-              />
+              <div className="w-full overflow-hidden bg-[#131314]">
+                <div
+                  id="google-admin-login-btn"
+                  className="flex min-h-[44px] w-full max-w-full justify-start overflow-hidden"
+                  style={{ colorScheme: "dark" }}
+                />
+              </div>
               {!googleReady && (
                 <p className="text-xs text-mist">Cargando botón de Google...</p>
               )}

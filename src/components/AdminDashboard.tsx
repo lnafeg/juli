@@ -21,6 +21,7 @@ import { AdminTutorialPanel } from "./AdminTutorialPanel";
 import { AdminLoginGate } from "./AdminLoginGate";
 import {
   ADMIN_TAB_PATHS,
+  ADMIN_TAB_TITLES,
   resolveAdminTabFromLocation,
   type AdminTabId,
 } from "@/lib/admin-routes";
@@ -109,6 +110,11 @@ export function AdminDashboard({ initialTab = "today" }: { initialTab?: AdminTab
     window.addEventListener("popstate", syncFromUrl);
     return () => window.removeEventListener("popstate", syncFromUrl);
   }, [initialTab]);
+
+  useEffect(() => {
+    if (typeof document === "undefined") return;
+    document.title = `${ADMIN_TAB_TITLES[tab]} | Panel de Goddess Juli`;
+  }, [tab]);
 
   const loadOverview = useCallback(async () => {
     setLoading(true);
