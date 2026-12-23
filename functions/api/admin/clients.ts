@@ -31,6 +31,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     currency?: string;
     paymentOrigin?: string;
     mode?: "credit" | "appointment";
+    initialPaid?: boolean;
     note?: string;
     appointment?: {
       sessionTypeId: string;
@@ -56,6 +57,7 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     currency: body.currency || "EUR",
     paymentOrigin: body.paymentOrigin,
     mode: body.mode === "appointment" ? "appointment" : "credit",
+    initialPaid: Boolean(body.initialPaid),
     note: body.note,
     appointment: body.appointment,
     adminEmail: auth.email,

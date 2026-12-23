@@ -479,6 +479,7 @@ export function AccountPortal() {
           timezone={timezone}
           limitsNotes={limitsNotes}
           hasVerifiedPayment={profile.hasVerifiedPayment}
+          initialPaid={profile.initialPaid}
           bookings={bookings}
           manualPayments={manualPayments}
           busy={busy}

@@ -15,6 +15,8 @@ export interface AdminClientRow {
   email: string | null;
   telegram_handle: string | null;
   timezone: string;
+  initial_paid_at?: string | null;
+  initial_paid_note?: string;
   created_at: string;
 }
 
@@ -95,6 +97,7 @@ export function AdminManualClients({
   const [telegramHandle, setTelegramHandle] = useState("");
   const [timezone, setTimezone] = useState("America/Argentina/Buenos_Aires");
   const [limitsNotes, setLimitsNotes] = useState("");
+  const [initialPaid, setInitialPaid] = useState(false);
 
   const [paidAt, setPaidAt] = useState(() => new Date().toISOString().slice(0, 10));
   const [amountMajor, setAmountMajor] = useState("");
@@ -169,6 +172,7 @@ export function AdminManualClients({
           currency,
           paymentOrigin: effectiveOrigin,
           mode,
+          initialPaid,
           note,
           appointment:
             mode === "appointment"
@@ -198,6 +202,7 @@ export function AdminManualClients({
       setPaymentOrigin("Transferencia");
       setCustomOrigin("");
       setNote("");
+      setInitialPaid(false);
       onFeedback("Cliente registrado. Copiá el enlace de un solo uso para mandárselo.");
       await onRefresh();
     } finally {
@@ -218,6 +223,25 @@ export function AdminManualClients({
       await onRefresh();
     } else {
       onFeedback(json.error || "No se pudo generar el enlace.");
+    }
+  };
+
+  const handleToggleInitialPaid = async (userId: string, paid: boolean) => {
+    const res = await fetch("/api/admin/clients/initial", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, paid }),
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (res.ok && json.ok) {
+      onFeedback(
+        paid
+          ? "Cliente marcado con In1tial pagado. No tendrá que volver a pagarlo."
+          : "Marca de In1tial pagado quitada."
+      );
+      await onRefresh();
+    } else {
+      onFeedback(json.error || "No se pudo actualizar el estado de In1tial.");
     }
   };
 
@@ -356,6 +380,16 @@ export function AdminManualClients({
                 />
               </label>
             </div>
+
+            <label className="flex min-h-[44px] items-center gap-3 text-sm text-ivory">
+              <input
+                type="checkbox"
+                checked={initialPaid}
+                onChange={(e) => setInitialPaid(e.target.checked)}
+                className="h-5 w-5 accent-[#c91858]"
+              />
+              <span>Ya pagó el In1tial (no volver a cobrárselo en fechas abiertas)</span>
+            </label>
 
             <div className="grid grid-cols-1 gap-3 border-t hairline-subtle pt-4 sm:grid-cols-2">
               <div className="sm:col-span-2">
@@ -536,6 +570,7 @@ export function AdminManualClients({
           clients={clients}
           manualPayments={manualPayments}
           onRegenerateClaim={handleRegenerateClaim}
+          onToggleInitialPaid={handleToggleInitialPaid}
         />
       </div>
     </div>

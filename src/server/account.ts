@@ -331,7 +331,12 @@ export async function getUserProfile(
 
   if (!user) return null;
 
-  const [credCount, confirmedBooking, manualPay] = await Promise.all([
+  const [initialRow, credCount, confirmedBooking, manualPay] = await Promise.all([
+    db
+      .prepare("SELECT initial_paid_at FROM users WHERE id = ?")
+      .bind(userId)
+      .first<{ initial_paid_at?: string | null }>()
+      .catch(() => null),
     db
       .prepare("SELECT COUNT(*) AS cnt FROM webauthn_credentials WHERE user_id = ?")
       .bind(userId)
@@ -349,6 +354,9 @@ export async function getUserProfile(
       .catch(() => ({ cnt: 0 })),
   ]);
 
+  const initialPaidAt = initialRow?.initial_paid_at ?? null;
+  const initialPaid = Boolean(initialPaidAt);
+
   return {
     id: user.id,
     alias: user.alias,
@@ -357,7 +365,10 @@ export async function getUserProfile(
     timezone: user.timezone,
     limitsNotes: user.limits_notes,
     passkeyCount: Number(credCount?.cnt ?? 0),
-    hasVerifiedPayment: Number(confirmedBooking?.cnt ?? 0) > 0 || Number(manualPay?.cnt ?? 0) > 0,
+    hasVerifiedPayment:
+      initialPaid || Number(confirmedBooking?.cnt ?? 0) > 0 || Number(manualPay?.cnt ?? 0) > 0,
+    initialPaid,
+    initialPaidAt,
     createdAt: user.created_at,
   };
 }

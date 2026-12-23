@@ -1,7 +1,9 @@
+import { getAuthenticatedUserId, SESSION_COOKIE_NAME } from "../../../src/server/account";
 import { createBookingHold, DEFAULT_HOLD_MINUTES } from "../../../src/server/bookings";
 import {
   checkRateLimit,
   getClientIp,
+  getCookieValue,
   jsonResponse,
   verifyTurnstileToken,
 } from "../../../src/server/security";
@@ -45,10 +47,16 @@ export async function onRequestPost(context: PagesFunctionContext): Promise<Resp
     Number.parseInt(context.env.BOOKING_HOLD_MINUTES || String(DEFAULT_HOLD_MINUTES), 10) ||
     DEFAULT_HOLD_MINUTES;
 
+  const sessionToken = getCookieValue(context.request, SESSION_COOKIE_NAME);
+  const userId = sessionToken
+    ? await getAuthenticatedUserId(context.env.DB, sessionToken)
+    : null;
+
   const result = await createBookingHold(context.env.DB, {
     sessionTypeId: body.sessionTypeId || "",
     slotStartUtc: body.slotStartUtc || "",
     visitorTimezone: body.visitorTimezone,
+    userId,
     holdMinutes,
   });
 

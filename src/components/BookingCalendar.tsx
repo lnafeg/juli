@@ -90,6 +90,7 @@ export function BookingCalendar() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [hold, setHold] = useState<ActiveHoldDTO | null>(null);
   const [remainingSec, setRemainingSec] = useState(0);
+  const [clientInitialPaid, setClientInitialPaid] = useState(false);
 
   const { currency, rates } = useTributeCurrency(30.85);
 
@@ -100,6 +101,14 @@ export function BookingCalendar() {
     } catch {
       // Keep default Buenos Aires
     }
+    fetch("/api/account/me", { credentials: "include" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json: { profile?: { initialPaid?: boolean } } | null) => {
+        setClientInitialPaid(Boolean(json?.profile?.initialPaid));
+      })
+      .catch(() => {
+        setClientInitialPaid(false);
+      });
   }, []);
 
   const fetchAvailability = useCallback(async (typeId: string) => {
@@ -257,6 +266,14 @@ export function BookingCalendar() {
             )}
           </div>
         </div>
+
+        {clientInitialPaid && (
+          <div className="mt-6 border border-gold bg-elevated px-4 py-3 text-xs leading-relaxed text-ivory">
+            <strong className="text-gold">Ya pagaste el In1tial.</strong> Podés elegir cualquier
+            fecha abierta sin volver a pagarlo (solo se cobra el artículo propio de la sesión si
+            tiene tarifa).
+          </div>
+        )}
 
         {data && data.sessionTypes.length === 0 && !loading && !loadError && <BookingEmptyState />}
 

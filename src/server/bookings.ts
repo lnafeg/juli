@@ -255,6 +255,7 @@ export interface CreateHoldInput {
   sessionTypeId: string;
   slotStartUtc: string;
   visitorTimezone?: string;
+  userId?: string | null;
   holdMinutes?: number;
   nowIso?: string;
 }
@@ -264,7 +265,8 @@ export type CreateHoldResult =
       ok: true;
       booking: {
         id: string;
-        status: "held";
+        status: "held" | "manual_review";
+        skipInitialPayment?: boolean;
         bookingCode: string;
         statusToken: string;
         holdExpiresAt: string;
@@ -389,6 +391,26 @@ export async function createBookingHold(
   const statusTokenHash = await sha256Hex(statusToken);
   const holdExpiresAt = new Date(nowMs + holdMinutes * 60_000).toISOString();
   const visitorTz = (input.visitorTimezone || "UTC").slice(0, 64);
+  const attachedUserId = input.userId?.trim() || null;
+
+  let userHasInitialPaid = false;
+  if (attachedUserId) {
+    const uRow = await db
+      .prepare("SELECT initial_paid_at FROM users WHERE id = ?")
+      .bind(attachedUserId)
+      .first<{ initial_paid_at?: string | null }>()
+      .catch(() => null);
+    userHasInitialPaid = Boolean(uRow?.initial_paid_at);
+  }
+
+  const isInitialOnlyItem =
+    sessionType.require_throne_tribute === 0 ||
+    sessionType.throne_item_name.trim().toLowerCase() === "in1tial";
+  const skipInitialPayment = userHasInitialPaid && isInitialOnlyItem;
+  const initialStatus: "held" | "manual_review" = skipInitialPayment ? "manual_review" : "held";
+  const reviewReason = skipInitialPayment
+    ? "In1tial ya pagado — confirmar horario sin volver a cobrar In1tial"
+    : null;
 
   const expireStmt = db
     .prepare(
@@ -404,13 +426,13 @@ export async function createBookingHold(
          id, session_type_id, slot_start_utc, slot_end_utc, slot_date_ar,
          status, code_hash, code_hint, status_token_hash, hold_expires_at,
          expected_item_name, expected_throne_url, expected_amount_minor, expected_currency,
-         visitor_timezone, created_at, updated_at
+         visitor_timezone, user_id, manual_review_reason, created_at, updated_at
        )
        SELECT
          ?, ?, ?, ?, ?,
-         'held', ?, ?, ?, ?,
+         ?, ?, ?, ?, ?,
          ?, ?, ?, ?,
-         ?, ?, ?
+         ?, ?, ?, ?, ?
        WHERE (
          SELECT COUNT(*)
          FROM bookings
@@ -428,6 +450,7 @@ export async function createBookingHold(
       candidate.startUtc,
       candidate.endUtc,
       candidate.dateAr,
+      initialStatus,
       codeHash,
       codeHint,
       statusTokenHash,
@@ -437,6 +460,8 @@ export async function createBookingHold(
       sessionType.expected_amount_minor,
       sessionType.expected_currency.toUpperCase(),
       visitorTz,
+      attachedUserId,
+      reviewReason,
       nowIso,
       nowIso,
       sessionType.id,
@@ -460,7 +485,8 @@ export async function createBookingHold(
     ok: true,
     booking: {
       id: bookingId,
-      status: "held",
+      status: initialStatus,
+      skipInitialPayment,
       bookingCode,
       statusToken,
       holdExpiresAt,
@@ -475,7 +501,9 @@ export async function createBookingHold(
       throneItemUrl: sessionType.throne_item_url,
       expectedAmountMinor: sessionType.expected_amount_minor,
       expectedCurrency: sessionType.expected_currency.toUpperCase(),
-      instructions: `Comprá el artículo "${sessionType.throne_item_name}" en Throne antes de que venza el contador y pegá exactamente el código ${bookingCode} en el mensaje del regalo.`,
+      instructions: skipInitialPayment
+        ? "Ya pagaste el In1tial: no tenés que volver a pagarlo. Tu pedido quedó anotado para que yo confirme el horario."
+        : `Comprá el artículo "${sessionType.throne_item_name}" en Throne antes de que venza el contador y pegá exactamente el código ${bookingCode} en el mensaje del regalo.`,
     },
   };
 }

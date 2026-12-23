@@ -7,6 +7,7 @@ import { ArrowUpRight, Check, Clock, Copy } from "lucide-react";
 export interface ActiveHoldDTO {
   id: string;
   status: string;
+  skipInitialPayment?: boolean;
   bookingCode: string;
   statusToken: string;
   holdExpiresAt: string;
@@ -146,9 +147,10 @@ export function BookingHoldPanel({ hold, remainingSec, onReset }: BookingHoldPan
       )}
 
       {hold.status === "manual_review" && (
-        <p className="mt-6 text-sm leading-relaxed text-mist">
-          Recibimos un evento de Throne con alguna diferencia (código, artículo o importe). Lo estoy
-          revisando yo.
+        <p className="mt-6 text-sm leading-relaxed text-ivory">
+          {hold.skipInitialPayment
+            ? "Ya pagaste el In1tial: no tenés que volver a pagarlo. Tu pedido quedó anotado para que yo confirme el horario."
+            : "Recibimos un evento de Throne con alguna diferencia (código, artículo o importe). Lo estoy revisando yo."}
         </p>
       )}
 

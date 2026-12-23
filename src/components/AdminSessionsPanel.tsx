@@ -465,7 +465,7 @@ export function AdminSessionsPanel({
 
           <fieldset className="space-y-2 border-t hairline-subtle pt-4">
             <legend className="text-sm font-medium text-ivory">
-              ¿Pedir tributo por Throne para confirmar esta sesión?
+              Tarifa / artículo de Throne para esta sesión
             </legend>
             <div className="flex flex-wrap gap-3 pt-1">
               <button
@@ -478,7 +478,7 @@ export function AdminSessionsPanel({
                     : "hairline-subtle text-mist hover:text-ivory"
                 }`}
               >
-                Sí, pedir tributo
+                Cobrar artículo de Throne
               </button>
               <button
                 type="button"
@@ -490,7 +490,7 @@ export function AdminSessionsPanel({
                     : "hairline-subtle text-mist hover:text-ivory"
                 }`}
               >
-                No, sin Throne
+                Sin tarifa extra (ej. tras In1tial)
               </button>
             </div>
           </fieldset>

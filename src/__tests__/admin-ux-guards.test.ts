@@ -9,11 +9,12 @@ import {
   isSessionReadyToPublish,
   sortWeeklyTemplatesChronologically,
 } from "../lib/admin-labels";
-import { createDateException, deleteSessionType, getAdminOverview, updateHostSettings, upsertSessionType } from "../server/admin";
+import { createDateException, deleteSessionType, getAdminOverview, updateBookingStatusByAdmin, updateHostSettings, upsertSessionType } from "../server/admin";
 import { claimAdminInvitation, createAdminInvitation, revokeAdminTarget, type GoogleVerifier } from "../server/admin-auth";
 import { claimOwnerBootstrap } from "../server/admin-bootstrap";
-import { getWeeklyAvailability } from "../server/bookings";
-import { createManualClientWithPayment, listManualClientsAndAudit } from "../server/clients";
+import { createBookingHold, getWeeklyAvailability } from "../server/bookings";
+import { createManualClientWithPayment, listManualClientsAndAudit, setClientInitialPaid } from "../server/clients";
+import { getUserProfile } from "../server/account";
 import type { AppEnv } from "../server/types";
 import { TestD1Database } from "./d1-test-harness";
 
@@ -591,5 +592,166 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
       /Google Cloud|Turnstile|Cloudflare|THRONE_PUBLIC_KEY_HEX|TELEGRAM_BOT_TOKEN|RESEND_API_KEY|GOOGLE_OAUTH_CLIENT_ID|TURNSTILE_SECRET_KEY/i
     );
     expect(guidesSrc).toContain("Pegala en Throne → Webhooks");
+  });
+
+  it("recuerda qué clientes ya pagaron In1tial para no cobrarlo otra vez y cobra la tarifa propia si la sesión la tiene", async () => {
+    const client = await createManualClientWithPayment(db, { DB: db }, {
+      alias: "Carlos",
+      paidAt: "2027-01-01",
+      amountMinor: 3085,
+      currency: "EUR",
+      paymentOrigin: "Throne manual",
+      mode: "credit",
+      initialPaid: true,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(client.ok).toBe(true);
+    if (!client.ok) return;
+
+    const prof = await getUserProfile(db, client.userId);
+    expect(prof?.initialPaid).toBe(true);
+    expect(prof?.hasVerifiedPayment).toBe(true);
+
+    // Toggle off & back on via Juli admin action
+    const off = await setClientInitialPaid(db, {
+      userId: client.userId,
+      paid: false,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(off.ok).toBe(true);
+    expect((await getUserProfile(db, client.userId))?.initialPaid).toBe(false);
+
+    const on = await setClientInitialPaid(db, {
+      userId: client.userId,
+      paid: true,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(on.ok).toBe(true);
+    expect((await getUserProfile(db, client.userId))?.initialPaid).toBe(true);
+
+    // 1. Session without extra tariff (included after In1tial) -> skips Throne hold, goes straight to manual_review for Juli
+    const freeSession = await upsertSessionType(db, {
+      title: "Charla post-In1tial",
+      description: "Incluida tras In1tial.",
+      durationMinutes: 15,
+      bufferMinutes: 0,
+      minNoticeHours: 1,
+      requireThroneTribute: false,
+      isActive: true,
+    });
+    expect(freeSession.ok).toBe(true);
+    if (!freeSession.ok) return;
+
+    await createDateException(db, {
+      sessionTypeId: freeSession.id,
+      dateAr: "2027-01-12",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "20:00",
+      capacityOverride: 1,
+    });
+
+    const availFree = await getWeeklyAvailability(db, {
+      sessionTypeId: freeSession.id,
+      weekStartAr: "2027-01-11",
+      nowIso: BASE_NOW_ISO,
+    });
+    const freeSlot = availFree.days.find((d) => d.dateAr === "2027-01-12")?.slots[0];
+    expect(freeSlot).toBeTruthy();
+
+    const freeHold = await createBookingHold(db, {
+      sessionTypeId: freeSession.id,
+      slotStartUtc: freeSlot!.startUtc,
+      userId: client.userId,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(freeHold.ok).toBe(true);
+    if (freeHold.ok) {
+      expect(freeHold.booking.status).toBe("manual_review");
+      expect(freeHold.booking.skipInitialPayment).toBe(true);
+    }
+
+    // 2. Session with its own custom Throne tariff -> still requires payment of that session's article
+    const paidSession = await upsertSessionType(db, {
+      title: "Videollamada VIP",
+      description: "Sesión con artículo propio.",
+      durationMinutes: 30,
+      bufferMinutes: 0,
+      minNoticeHours: 1,
+      requireThroneTribute: true,
+      throneItemName: "Videollamada VIP 50",
+      throneItemUrl: "https://throne.com/goddessjuli/item/VIP-50-ITEM",
+      expectedAmountMinor: 5000,
+      expectedCurrency: "EUR",
+      isActive: true,
+    });
+    expect(paidSession.ok).toBe(true);
+    if (!paidSession.ok) return;
+
+    await createDateException(db, {
+      sessionTypeId: paidSession.id,
+      dateAr: "2027-01-13",
+      isClosed: false,
+      startTimeAr: "18:00",
+      endTimeAr: "20:00",
+      capacityOverride: 1,
+    });
+
+    const availPaid = await getWeeklyAvailability(db, {
+      sessionTypeId: paidSession.id,
+      weekStartAr: "2027-01-11",
+      nowIso: BASE_NOW_ISO,
+    });
+    const paidSlot = availPaid.days.find((d) => d.dateAr === "2027-01-13")?.slots[0];
+    expect(paidSlot).toBeTruthy();
+
+    const paidHold = await createBookingHold(db, {
+      sessionTypeId: paidSession.id,
+      slotStartUtc: paidSlot!.startUtc,
+      userId: client.userId,
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(paidHold.ok).toBe(true);
+    if (paidHold.ok) {
+      expect(paidHold.booking.status).toBe("held");
+      expect(paidHold.booking.skipInitialPayment).toBe(false);
+      expect(paidHold.booking.expectedAmountMinor).toBe(5000);
+      expect(paidHold.booking.throneItemName).toBe("Videollamada VIP 50");
+    }
+
+    // 3. Approving an In1tial booking auto-marks user as initial_paid_at
+    const freshUser = await createManualClientWithPayment(db, { DB: db }, {
+      alias: "Diego",
+      paidAt: "2027-01-01",
+      amountMinor: 100,
+      currency: "EUR",
+      paymentOrigin: "Otro",
+      mode: "credit",
+      initialPaid: false,
+      adminEmail: "juli@test.dev",
+      nowIso: BASE_NOW_ISO,
+    });
+    expect(freshUser.ok).toBe(true);
+    if (!freshUser.ok) return;
+    await db
+      .prepare(
+        `INSERT INTO bookings (
+           id, session_type_id, slot_start_utc, slot_end_utc, slot_date_ar,
+           status, status_token_hash, hold_expires_at,
+           expected_item_name, expected_throne_url, expected_amount_minor, expected_currency,
+           visitor_timezone, user_id, created_at, updated_at
+         ) VALUES ('bk_init_1', ?, '2027-01-14T18:00:00.000Z', '2027-01-14T18:15:00.000Z', '2027-01-14',
+           'manual_review', 'hash_init_1', '2027-01-14T17:45:00.000Z',
+           'In1tial', 'https://throne.com/goddessjuli/item/6C34CAED-DB57-4325-8CFA-644C0E7DC9E6', 3085, 'EUR',
+           'UTC', ?, ?, ?)`
+      )
+      .bind(freeSession.id, freshUser.userId, BASE_NOW_ISO, BASE_NOW_ISO)
+      .run();
+    const approved = await updateBookingStatusByAdmin(db, "bk_init_1", "approve", BASE_NOW_ISO);
+    expect(approved.ok).toBe(true);
+    expect((await getUserProfile(db, freshUser.userId))?.initialPaid).toBe(true);
   });
 });

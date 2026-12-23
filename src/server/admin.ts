@@ -574,9 +574,15 @@ export async function updateBookingStatusByAdmin(
   }
 
   const existing = await db
-    .prepare("SELECT id, confirmed_at, throne_event_id FROM bookings WHERE id = ?")
+    .prepare("SELECT id, confirmed_at, throne_event_id, user_id, expected_item_name FROM bookings WHERE id = ?")
     .bind(bookingId)
-    .first<{ id: string; confirmed_at: string | null; throne_event_id: string | null }>();
+    .first<{
+      id: string;
+      confirmed_at: string | null;
+      throne_event_id: string | null;
+      user_id: string | null;
+      expected_item_name: string | null;
+    }>();
 
   if (!existing) {
     return { ok: false, statusCode: 404, error: "Reserva no encontrada." };
@@ -604,6 +610,21 @@ export async function updateBookingStatusByAdmin(
          WHERE id = ?`
       )
       .bind(nextStatus, confirmedAt, nowIso, bookingId)
+      .run();
+  }
+
+  if (
+    nextStatus === "confirmed" &&
+    existing.user_id &&
+    (existing.expected_item_name || "").trim().toLowerCase() === "in1tial"
+  ) {
+    await db
+      .prepare(
+        `UPDATE users
+         SET initial_paid_at = COALESCE(initial_paid_at, ?), updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(nowIso, nowIso, existing.user_id)
       .run();
   }
 
