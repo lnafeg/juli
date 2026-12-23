@@ -44,17 +44,25 @@ export function AdminVisualSchedule({
   const [viewYear, setViewYear] = useState(() => Number(todayStr.slice(0, 4)));
   const [viewMonth, setViewMonth] = useState(() => Number(todayStr.slice(5, 7)) - 1);
   const [selectedDate, setSelectedDate] = useState(todayStr);
+  const activeSessions = useMemo(
+    () => sessionTypes.filter((s) => s.is_active === 1),
+    [sessionTypes]
+  );
   const [selectedTypeId, setSelectedTypeId] = useState(
-    () => sessionTypes.find((s) => s.is_active === 1)?.id ?? sessionTypes[0]?.id ?? ""
+    () => sessionTypes.find((s) => s.is_active === 1)?.id ?? ""
   );
 
   useEffect(() => {
-    if (!selectedTypeId && sessionTypes.length > 0) {
-      setSelectedTypeId(sessionTypes.find((s) => s.is_active === 1)?.id ?? sessionTypes[0].id);
+    if (activeSessions.length === 0) {
+      if (selectedTypeId) setSelectedTypeId("");
+      return;
     }
-  }, [selectedTypeId, sessionTypes]);
+    if (!activeSessions.some((s) => s.id === selectedTypeId)) {
+      setSelectedTypeId(activeSessions[0].id);
+    }
+  }, [selectedTypeId, activeSessions]);
 
-  const activeSession = sessionTypes.find((s) => s.id === selectedTypeId) ?? sessionTypes[0] ?? null;
+  const activeSession = activeSessions.find((s) => s.id === selectedTypeId) ?? activeSessions[0] ?? null;
 
   const exceptionsByDate = useMemo(() => {
     const map = new Map<string, AdminException[]>();
@@ -140,15 +148,15 @@ export function AdminVisualSchedule({
             </p>
           </div>
 
-          {sessionTypes.length > 0 && sessionTypes.length <= 4 ? (
+          {activeSessions.length > 0 && activeSessions.length <= 4 ? (
             <div className="w-full sm:w-auto">
-              <p className="mb-1.5 text-xs text-mist">Sesión para liberar</p>
+              <p className="mb-1.5 text-xs text-mist">Sesión activa para liberar</p>
               <div
                 role="group"
-                aria-label="Sesión para liberar"
+                aria-label="Sesión activa para liberar"
                 className="flex flex-wrap gap-2"
               >
-                {sessionTypes.map((st) => {
+                {activeSessions.map((st) => {
                   const active = selectedTypeId === st.id;
                   return (
                     <button
@@ -162,30 +170,36 @@ export function AdminVisualSchedule({
                           : "hairline-subtle text-mist hover:text-ivory"
                       }`}
                     >
-                      {st.title} · {st.duration_minutes} min
-                      {st.is_active === 0 ? " (Pausada)" : ""}
+                      {st.title} · ~{st.duration_minutes} min
                     </button>
                   );
                 })}
               </div>
             </div>
-          ) : sessionTypes.length > 4 ? (
+          ) : activeSessions.length > 4 ? (
             <label className="block w-full text-xs text-mist sm:w-auto sm:min-w-[300px]">
-              Sesión para liberar
+              Sesión activa para liberar
               <select
                 value={selectedTypeId}
                 onChange={(e) => setSelectedTypeId(e.target.value)}
                 className="mt-1 block min-h-[44px] w-full border hairline-gold bg-void px-3 text-sm text-ivory"
               >
-                {sessionTypes.map((st) => (
+                {activeSessions.map((st) => (
                   <option key={st.id} value={st.id}>
-                    {st.title} · {st.duration_minutes} min
-                    {st.is_active === 0 ? " (Pausada)" : ""}
+                    {st.title} · ~{st.duration_minutes} min
                   </option>
                 ))}
               </select>
             </label>
-          ) : null}
+          ) : (
+            <button
+              type="button"
+              onClick={onGoToSessions}
+              className="min-h-[44px] bg-crimson px-5 text-xs font-medium text-white hover:bg-[#dc1e63]"
+            >
+              Crear mi primera sesión
+            </button>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">

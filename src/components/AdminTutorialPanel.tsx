@@ -55,7 +55,7 @@ const TUTORIAL_STEPS: readonly TutorialStep[] = [
     title: "Ajustar tu zona, integraciones y accesos",
     routeLabel: ADMIN_TAB_PATHS.setup,
     tab: "setup",
-    body: "En Configuración cambiás tu zona habitual, revisás cada integración con su guía paso a paso (Throne, Telegram, Correo) y administrás quién puede entrar al panel.",
+    body: "En Configuración cambiás tu zona habitual, mirás qué conexiones están activas (Throne, Telegram, Correo) y administrás quién puede entrar al panel.",
     ctaLabel: "Abrir Configuración",
   },
 ];

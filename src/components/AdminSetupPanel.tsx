@@ -108,7 +108,7 @@ export function AdminSetupPanel({
         </p>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-4">
           <h2 id="config-heading" className="font-display text-4xl font-medium text-ivory">
-            {section === "integrations" ? "Integraciones y claves" : "Mi zona y datos"}
+            {section === "integrations" ? "Integraciones" : "Mi zona y datos"}
           </h2>
           <span className="text-sm tabular-nums text-gold">
             {setupStatus.readyCount} de {setupStatus.totalCount} listas
@@ -116,7 +116,7 @@ export function AdminSetupPanel({
         </div>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
           {section === "integrations"
-            ? "Las claves secretas nunca se pegan acá ni en el chat: se cargan cifradas en Cloudflare Pages (Production). Abrí cualquier tarjeta para ver el paso a paso."
+            ? "Estado de tus conexiones automáticas. Si algo dice «No conectado», podés seguir trabajando a mano desde el panel."
             : "Cambiá acá cómo aparece tu zona en la agenda pública y revisá lo básico para empezar."}
         </p>
       </section>
@@ -203,7 +203,7 @@ export function AdminSetupPanel({
                 onClick={() => onChangeSection("integrations")}
                 className="mt-2 inline-flex min-h-[44px] items-center border hairline-gold px-4 text-sm text-gold hover:bg-elevated"
               >
-                Ver integraciones y claves →
+                Ver integraciones →
               </button>
             )}
           </section>
@@ -243,22 +243,19 @@ export function AdminSetupPanel({
         </>
       ) : (
         /* Variables e integraciones con tutorial paso a paso */
-        <section aria-labelledby="integrations-heading" className="space-y-5">
+        <section aria-labelledby="integrations-heading" className="space-y-4">
           {INTEGRATION_GUIDES.map((guide) => {
-            const automation = guide.badgeChannel
-              ? setupStatus.automations.find((a) => a.channel === guide.badgeChannel)
-              : undefined;
-            const testing = guide.badgeChannel === testingChannel;
+            const automation = setupStatus.automations.find((a) => a.channel === guide.id);
+            const testing = guide.id === testingChannel;
             return (
               <AdminIntegrationCard
                 key={guide.id}
                 guide={guide}
                 siteUrl={siteUrl}
-                varStatus={setupStatus.varStatus || {}}
                 automation={automation}
                 testing={testing}
                 onSafeTest={
-                  guide.badgeChannel === "telegram" || guide.badgeChannel === "email"
+                  guide.id === "telegram" || guide.id === "email"
                     ? (ch) => void handleSafeTest(ch)
                     : undefined
                 }

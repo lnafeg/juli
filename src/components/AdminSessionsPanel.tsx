@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import { AdminConfirmButton } from "./AdminConfirmButton";
 import type { AdminSessionType } from "./AdminScheduleTabs";
 import {
   formatMoney,
@@ -64,10 +65,12 @@ export function AdminSessionsPanel({
   onGoToAgenda,
 }: AdminSessionsPanelProps) {
   const [form, setForm] = useState<SessionFormState>(EMPTY_FORM);
+  const [showForm, setShowForm] = useState(sessionTypes.length > 0);
   const [saving, setSaving] = useState(false);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const loadForEdit = (st: AdminSessionType) => {
+    setShowForm(true);
     setForm({
       id: st.id,
       slug: st.slug,
@@ -127,6 +130,20 @@ export function AdminSessionsPanel({
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDelete = async (st: AdminSessionType) => {
+    const res = await fetch(`/api/admin/session-types?id=${encodeURIComponent(st.id)}`, {
+      method: "DELETE",
+    });
+    const json = (await res.json()) as { ok?: boolean; error?: string };
+    if (!res.ok || !json.ok) {
+      onFeedback(json.error || "No se pudo eliminar la sesión.");
+      return;
+    }
+    if (form.id === st.id) setForm(EMPTY_FORM);
+    onFeedback(`Sesión «${st.title}» eliminada.`);
+    await onRefresh();
   };
 
   const handleToggleActive = async (st: AdminSessionType) => {
@@ -196,6 +213,24 @@ export function AdminSessionsPanel({
     currency: form.expectedCurrency,
   });
 
+  if (sessionTypes.length === 0 && !showForm) {
+    return (
+      <section className="mt-8 border hairline-gold bg-surface/50 px-6 py-12 text-center">
+        <h2 className="font-display text-3xl text-ivory">Todavía no tenés sesiones</h2>
+        <p className="mx-auto mt-2 max-w-md text-sm text-mist">
+          Cuando crees tu primera sesión y la actives, vas a poder abrir fechas en el calendario.
+        </p>
+        <button
+          type="button"
+          onClick={() => setShowForm(true)}
+          className="mt-6 inline-flex min-h-[48px] items-center justify-center bg-crimson px-7 text-sm font-medium text-white hover:bg-[#dc1e63]"
+        >
+          Crear mi primera sesión
+        </button>
+      </section>
+    );
+  }
+
   return (
     <div className="mt-8 grid grid-cols-1 gap-10 lg:grid-cols-12">
       {/* Lista de sesiones existentes */}
@@ -226,6 +261,8 @@ export function AdminSessionsPanel({
               const missingReasons = getSessionMissingRequirements(st);
               const ready = missingReasons.length === 0;
               const isActive = st.is_active === 1;
+              const bookingsCount = Number(st.bookings_count ?? 0);
+              const hasBookings = bookingsCount > 0;
 
               return (
                 <li key={st.id} className="space-y-3 py-5">
@@ -296,6 +333,12 @@ export function AdminSessionsPanel({
                     </p>
                   )}
 
+                  {hasBookings && (
+                    <p className="border-l-2 border-gold/60 pl-3 text-xs text-mist">
+                      Esta sesión tiene reservas registradas: pausala o archivala para conservar el historial.
+                    </p>
+                  )}
+
                   <div className="flex flex-wrap gap-3 pt-1">
                     {ready ? (
                       <>
@@ -312,7 +355,7 @@ export function AdminSessionsPanel({
                           onClick={() => handleToggleActive(st)}
                           className="min-h-[44px] border hairline-subtle px-4 text-sm text-ivory hover:border-gold disabled:opacity-50"
                         >
-                          {isActive ? "Pausar" : "Activar"}
+                          {isActive ? (hasBookings ? "Archivar / Pausar" : "Pausar") : "Activar"}
                         </button>
                         {isActive && (
                           <button
@@ -332,6 +375,14 @@ export function AdminSessionsPanel({
                       >
                         Completar para activar
                       </button>
+                    )}
+                    {!hasBookings && (
+                      <AdminConfirmButton
+                        label="Eliminar"
+                        confirmLabel="Sí, eliminar"
+                        className="min-h-[44px] border border-[#f87171]/60 px-4 text-sm text-[#fca5a5] hover:bg-[#7f1d1d]/30"
+                        onConfirm={() => handleDelete(st)}
+                      />
                     )}
                   </div>
                 </li>

@@ -9,7 +9,7 @@ import {
   isSessionReadyToPublish,
   sortWeeklyTemplatesChronologically,
 } from "../lib/admin-labels";
-import { createDateException, getAdminOverview, updateHostSettings, upsertSessionType } from "../server/admin";
+import { createDateException, deleteSessionType, getAdminOverview, updateHostSettings, upsertSessionType } from "../server/admin";
 import { claimAdminInvitation, createAdminInvitation, revokeAdminTarget, type GoogleVerifier } from "../server/admin-auth";
 import { claimOwnerBootstrap } from "../server/admin-bootstrap";
 import { getWeeklyAvailability } from "../server/bookings";
@@ -500,5 +500,96 @@ describe("Correcciones UX y guardias de seguridad de /admin/", () => {
     expect(weeklySrc).not.toContain("franja(s) repetida(s)");
     expect(accessSrc).not.toContain("sesión(es) activa(s)");
     expect(accessSrc.toLowerCase()).not.toContain("hash");
+  });
+
+  it("permite eliminar una sesión sin reservas y bloquea borrar una con reservas (conservando historial)", async () => {
+    const emptyCreated = await upsertSessionType(db, {
+      title: "Sesión temporal",
+      description: "Sesión de prueba sin reservas.",
+      durationMinutes: 15,
+      bufferMinutes: 0,
+      minNoticeHours: 1,
+      requireThroneTribute: false,
+      isActive: false,
+    });
+    expect(emptyCreated.ok).toBe(true);
+    if (!emptyCreated.ok) return;
+
+    // 1. Delete without bookings succeeds and removes row
+    const deleted = await deleteSessionType(db, emptyCreated.id);
+    expect(deleted.ok).toBe(true);
+    const afterDelete = await db
+      .prepare("SELECT id FROM session_types WHERE id = ?")
+      .bind(emptyCreated.id)
+      .first();
+    expect(afterDelete).toBeNull();
+
+    // 2. Delete with booking fails 409 and keeps row intact
+    const withBooking = await upsertSessionType(db, {
+      title: "Sesión con historial",
+      description: "Sesión con una reserva registrada.",
+      durationMinutes: 30,
+      bufferMinutes: 0,
+      minNoticeHours: 1,
+      requireThroneTribute: false,
+      isActive: true,
+    });
+    expect(withBooking.ok).toBe(true);
+    if (!withBooking.ok) return;
+
+    await db
+      .prepare(
+        `INSERT INTO bookings (
+           id, session_type_id, slot_start_utc, slot_end_utc, slot_date_ar,
+           status, status_token_hash, hold_expires_at,
+           expected_item_name, expected_throne_url, expected_amount_minor, expected_currency,
+           visitor_timezone, created_at, updated_at
+         ) VALUES ('bk_hist_1', ?, '2027-01-10T18:00:00.000Z', '2027-01-10T18:30:00.000Z', '2027-01-10',
+           'confirmed', 'hash_hist_1', '2027-01-10T17:45:00.000Z',
+           'Sesión con historial', 'https://throne.com/goddessjuli', 100, 'EUR',
+           'UTC', ?, ?)`
+      )
+      .bind(withBooking.id, BASE_NOW_ISO, BASE_NOW_ISO)
+      .run();
+
+    const overviewBefore = await getAdminOverview(db, { DB: db }, BASE_NOW_ISO);
+    const rowOverview = overviewBefore.sessionTypes.find((s) => s.id === withBooking.id) as {
+      bookings_count?: number;
+    };
+    expect(rowOverview?.bookings_count).toBe(1);
+
+    const blocked = await deleteSessionType(db, withBooking.id);
+    expect(blocked.ok).toBe(false);
+    if (!blocked.ok) {
+      expect(blocked.statusCode).toBe(409);
+      expect(blocked.error.toLowerCase()).toContain("historial");
+    }
+
+    // Still intact and pausable/archivable
+    const paused = await upsertSessionType(db, {
+      id: withBooking.id,
+      title: "Sesión con historial",
+      description: "Sesión con una reserva registrada.",
+      durationMinutes: 30,
+      bufferMinutes: 0,
+      minNoticeHours: 1,
+      requireThroneTribute: false,
+      isActive: false,
+    });
+    expect(paused.ok).toBe(true);
+
+    // 3. Config guides never expose Google Cloud, Turnstile, or Cloudflare env var names
+    const guidesSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/lib/admin-settings-guides.ts"),
+      "utf8"
+    );
+    const cardSrc = fs.readFileSync(
+      path.resolve(process.cwd(), "src/components/AdminIntegrationCard.tsx"),
+      "utf8"
+    );
+    expect(guidesSrc + cardSrc).not.toMatch(
+      /Google Cloud|Turnstile|Cloudflare|THRONE_PUBLIC_KEY_HEX|TELEGRAM_BOT_TOKEN|RESEND_API_KEY|GOOGLE_OAUTH_CLIENT_ID|TURNSTILE_SECRET_KEY/i
+    );
+    expect(guidesSrc).toContain("Pegala en Throne → Webhooks");
   });
 });
