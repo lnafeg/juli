@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo } from "react";
+import { AdminConfirmButton } from "./AdminConfirmButton";
 import type { AdminBooking } from "./AdminDashboard";
 import type { AdminException, AdminSessionType } from "./AdminScheduleTabs";
 import type { AdminHostSettings } from "./AdminTravelCard";
@@ -190,13 +191,12 @@ export function AdminTodayView({
                     >
                       Aprobar
                     </button>
-                    <button
-                      type="button"
-                      onClick={() => onBookingAction(b.id, "reject")}
+                    <AdminConfirmButton
+                      label="Rechazar"
+                      confirmLabel="Sí, rechazar"
                       className="min-h-[44px] border border-[#f87171]/60 px-4 text-sm text-[#fca5a5] hover:bg-[#7f1d1d]/30"
-                    >
-                      Rechazar
-                    </button>
+                      onConfirm={() => onBookingAction(b.id, "reject")}
+                    />
                   </div>
                 </li>
               ))}
@@ -265,13 +265,12 @@ export function AdminTodayView({
                 >
                   Marcar completada
                 </button>
-                <button
-                  type="button"
-                  onClick={() => onBookingAction(nextConfirmed.id, "no_show")}
+                <AdminConfirmButton
+                  label="No se presentó"
+                  confirmLabel="Sí, marcar"
                   className="min-h-[44px] border hairline-subtle px-4 text-sm text-mist hover:text-ivory"
-                >
-                  No se presentó
-                </button>
+                  onConfirm={() => onBookingAction(nextConfirmed.id, "no_show")}
+                />
               </div>
             </div>
           )}

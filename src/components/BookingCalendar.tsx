@@ -281,7 +281,7 @@ export function BookingCalendar() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-display text-2xl font-medium text-ivory">{st.title}</span>
                     <span className="border hairline-gold px-2.5 py-1 text-xs font-semibold text-gold tabular-nums">
-                      {st.durationMinutes} min · {formatAmount(st.expectedAmountMinor, st.expectedCurrency)}
+                      Turno ~{st.durationMinutes} min · {formatAmount(st.expectedAmountMinor, st.expectedCurrency)}
                     </span>
                   </div>
                   <p className="mt-2 text-sm leading-relaxed text-mist">{st.description}</p>
@@ -422,7 +422,7 @@ export function BookingCalendar() {
                   ({friendlyVisitorTz}) · Mi hora (
                   {selectedSlot.hostLocationLabel || data?.hostLocationLabel || friendlyHostTz}):{" "}
                   <strong className="text-ivory">{selectedSlot.startTimeAr}</strong> · Duración:{" "}
-                  <strong className="text-ivory">{activeType.durationMinutes} min</strong>
+                  <strong className="text-ivory">flexible (yo decido; turno ~{activeType.durationMinutes} min)</strong>
                 </p>
               </div>
               <p className="border hairline-gold bg-surface px-4 py-2 text-sm font-semibold text-gold tabular-nums">

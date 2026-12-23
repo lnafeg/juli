@@ -2,6 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import type { AdminBooking } from "./AdminDashboard";
+import { AdminConfirmButton } from "./AdminConfirmButton";
 import {
   BOOKING_STATUS_LABELS,
   formatMoney,
@@ -128,13 +129,11 @@ export function AdminBookingsTab({
                       {b.status !== "cancelled" &&
                         b.status !== "completed" &&
                         b.status !== "expired" && (
-                          <button
-                            type="button"
-                            onClick={() => onBookingAction(b.id, "reject")}
-                            className="min-h-[44px] border border-[#f87171]/60 px-4 text-xs text-[#fca5a5] hover:bg-[#7f1d1d]/30"
-                          >
-                            Rechazar
-                          </button>
+                          <AdminConfirmButton
+                            label="Rechazar"
+                            confirmLabel="Sí, rechazar"
+                            onConfirm={() => onBookingAction(b.id, "reject")}
+                          />
                         )}
                       {b.status === "confirmed" && (
                         <>
@@ -145,13 +144,12 @@ export function AdminBookingsTab({
                           >
                             Completada
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => onBookingAction(b.id, "no_show")}
+                          <AdminConfirmButton
+                            label="No se presentó"
+                            confirmLabel="Sí, marcar"
                             className="min-h-[44px] border hairline-subtle px-4 text-xs text-mist hover:text-ivory"
-                          >
-                            No se presentó
-                          </button>
+                            onConfirm={() => onBookingAction(b.id, "no_show")}
+                          />
                         </>
                       )}
                     </div>

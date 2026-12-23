@@ -11,6 +11,8 @@ import { TimezoneSelect } from "./TimezoneSelect";
 interface AdminSetupPanelProps {
   setupStatus: SetupStatusDTO;
   hostSettings: AdminHostSettings;
+  section?: "general" | "integrations";
+  onChangeSection?: (next: "general" | "integrations") => void;
   onNavigate: (tab: AdminTabId) => void;
   onFeedback: (msg: string) => void;
   onRefresh: () => Promise<void>;
@@ -19,6 +21,8 @@ interface AdminSetupPanelProps {
 export function AdminSetupPanel({
   setupStatus,
   hostSettings,
+  section = "general",
+  onChangeSection,
   onNavigate,
   onFeedback,
   onRefresh,
@@ -99,128 +103,147 @@ export function AdminSetupPanel({
       {/* Encabezado general */}
       <section aria-labelledby="config-heading" className="border-b hairline-gold pb-6">
         <p className="text-sm text-gold">
-          Entorno: {setupStatus.environmentKind === "production" ? "Producción" : "Pruebas"} ·{" "}
+          {setupStatus.environmentKind === "production" ? "Producción" : "Pruebas"} ·{" "}
           {setupStatus.siteHost}
         </p>
         <div className="mt-1 flex flex-wrap items-baseline justify-between gap-4">
           <h2 id="config-heading" className="font-display text-4xl font-medium text-ivory">
-            Configuración
+            {section === "integrations" ? "Integraciones y claves" : "Mi zona y datos"}
           </h2>
-          <div className="flex flex-wrap items-center gap-4">
-            <span className="text-sm tabular-nums text-gold">
-              {setupStatus.readyCount} de {setupStatus.totalCount} listas
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate("tutorial")}
-              className="min-h-[44px] border hairline-gold px-4 text-sm font-medium text-gold hover:bg-elevated"
-            >
-              Ver tutorial del panel
-            </button>
-          </div>
+          <span className="text-sm tabular-nums text-gold">
+            {setupStatus.readyCount} de {setupStatus.totalCount} listas
+          </span>
         </div>
-        <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ivory/90">
-          Acá manejás tus datos visibles y ves el estado de cada integración junto con el paso a
-          paso para conseguir sus claves. Podés trabajar todo a mano mientras terminás de conectar
-          las automatizaciones.
+        <p className="mt-2 max-w-2xl text-sm leading-relaxed text-mist">
+          {section === "integrations"
+            ? "Las claves secretas nunca se pegan acá ni en el chat: se cargan cifradas en Cloudflare Pages (Production). Abrí cualquier tarjeta para ver el paso a paso."
+            : "Cambiá acá cómo aparece tu zona en la agenda pública y revisá lo básico para empezar."}
         </p>
       </section>
 
-      {/* 1. Datos públicos editables de Juli */}
-      <section aria-labelledby="host-vars-heading" className="space-y-4">
-        <div className="border-b hairline-subtle pb-2">
-          <h3 id="host-vars-heading" className="font-display text-3xl text-ivory">
-            Tus datos de agenda
-          </h3>
-          <p className="mt-1 text-sm text-mist">
-            Se muestran en tu agenda pública y se aplican a las fechas nuevas que abras.
-          </p>
-        </div>
+      {section === "general" ? (
+        <>
+          {/* 1. Datos públicos editables de Juli */}
+          <section aria-labelledby="host-vars-heading" className="space-y-4">
+            <h3 id="host-vars-heading" className="font-display text-3xl text-ivory">
+              Tus datos de agenda
+            </h3>
 
-        <form onSubmit={handleSaveHostSettings} className="space-y-4 border hairline-subtle bg-surface/50 p-5 sm:p-6">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <label className="block text-xs text-mist">
-              Cómo aparece tu ubicación
-              <input
-                value={locationLabel}
-                onChange={(e) => setLocationLabel(e.target.value)}
-                placeholder="Ej. Argentina, Madrid, De viaje"
-                className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-              />
-            </label>
-            <label className="block text-xs text-mist">
-              Tu zona horaria habitual
-              <TimezoneSelect value={hostTimezone} onChange={setHostTimezone} />
-            </label>
-          </div>
-          <label className="block text-xs text-mist">
-            Aviso breve en la agenda (opcional)
-            <input
-              value={travelNotice}
-              onChange={(e) => setTravelNotice(e.target.value)}
-              placeholder="Ej. Esta semana estoy en horario de Madrid"
-              className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
-            />
-          </label>
-          <button
-            type="submit"
-            disabled={savingHost}
-            className="min-h-[44px] bg-crimson px-6 text-sm font-medium text-white hover:bg-[#dc1e63] disabled:opacity-60"
-          >
-            {savingHost ? "Guardando…" : "Guardar mis datos"}
-          </button>
-        </form>
-      </section>
-
-      {/* 2. Checklist rápido */}
-      <section aria-labelledby="basics-heading" className="space-y-3 border-t hairline-subtle pt-6">
-        <h3 id="basics-heading" className="font-display text-3xl text-ivory">
-          Lo básico para empezar
-        </h3>
-        <ul className="divide-y divide-white/10">
-          {checklistManual.map((item) => (
-            <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm">
-              <div className="min-w-[240px] flex-1 space-y-1">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <span className="font-medium text-ivory">{item.label}</span>
-                  <span
-                    className={`border px-2 py-0.5 text-xs ${
-                      item.ready ? "border-gold text-gold" : "hairline-subtle text-mist"
-                    }`}
-                  >
-                    {item.statusLabel}
-                  </span>
-                </div>
-                <p className="text-xs leading-relaxed text-mist">{item.detail}</p>
+            <form onSubmit={handleSaveHostSettings} className="space-y-4 border hairline-subtle bg-surface/50 p-5 sm:p-6">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <label className="block text-xs text-mist">
+                  Cómo aparece tu ubicación
+                  <input
+                    value={locationLabel}
+                    onChange={(e) => setLocationLabel(e.target.value)}
+                    placeholder="Ej. Argentina, Madrid, De viaje"
+                    className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                  />
+                </label>
+                <label className="block text-xs text-mist">
+                  Tu zona horaria habitual
+                  <TimezoneSelect value={hostTimezone} onChange={setHostTimezone} />
+                </label>
               </div>
-              {item.targetTab && (
+              <label className="block text-xs text-mist">
+                Aviso breve en la agenda (opcional)
+                <input
+                  value={travelNotice}
+                  onChange={(e) => setTravelNotice(e.target.value)}
+                  placeholder="Ej. Esta semana estoy en horario de Madrid"
+                  className="mt-1.5 w-full min-h-[44px] border hairline-subtle bg-void px-3 text-sm text-ivory"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={savingHost}
+                className="min-h-[44px] bg-crimson px-6 text-sm font-medium text-white hover:bg-[#dc1e63] disabled:opacity-60"
+              >
+                {savingHost ? "Guardando…" : "Guardar mis datos"}
+              </button>
+            </form>
+          </section>
+
+          {/* 2. Checklist rápido */}
+          <section aria-labelledby="basics-heading" className="space-y-3 border-t hairline-subtle pt-6">
+            <h3 id="basics-heading" className="font-display text-3xl text-ivory">
+              Lo básico para empezar
+            </h3>
+            <ul className="divide-y divide-white/10">
+              {checklistManual.map((item) => (
+                <li key={item.id} className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm">
+                  <div className="min-w-[240px] flex-1 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <span className="font-medium text-ivory">{item.label}</span>
+                      <span
+                        className={`border px-2 py-0.5 text-xs ${
+                          item.ready ? "border-gold text-gold" : "hairline-subtle text-mist"
+                        }`}
+                      >
+                        {item.statusLabel}
+                      </span>
+                    </div>
+                    <p className="text-xs leading-relaxed text-mist">{item.detail}</p>
+                  </div>
+                  {item.targetTab && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate(item.targetTab!)}
+                      className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
+                    >
+                      {tabButtonLabel[item.targetTab]}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {onChangeSection && (
+              <button
+                type="button"
+                onClick={() => onChangeSection("integrations")}
+                className="mt-2 inline-flex min-h-[44px] items-center border hairline-gold px-4 text-sm text-gold hover:bg-elevated"
+              >
+                Ver integraciones y claves →
+              </button>
+            )}
+          </section>
+
+          {/* 3. Recuperación de acceso sin correo */}
+          <section aria-labelledby="recovery-heading" className="border-l-2 border-gold/70 bg-surface/60 px-5 py-4 text-sm">
+            <h3 id="recovery-heading" className="font-display text-2xl text-ivory">
+              Si alguien pierde su acceso
+            </h3>
+            <ul className="mt-2 list-disc space-y-1.5 pl-5 text-mist">
+              <li>
+                <strong className="text-ivory">Tu acceso:</strong> entrás con Google; gestionás
+                invitaciones en{" "}
                 <button
                   type="button"
-                  onClick={() => onNavigate(item.targetTab!)}
-                  className="min-h-[44px] border-b border-gold px-2 text-sm text-gold hover:text-ivory"
+                  onClick={() => onNavigate("access")}
+                  className="text-gold underline underline-offset-2 hover:text-ivory"
                 >
-                  {tabButtonLabel[item.targetTab]}
+                  Accesos
                 </button>
-              )}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* 3. Variables e integraciones con tutorial paso a paso */}
-      <section aria-labelledby="integrations-heading" className="space-y-4 border-t hairline-gold pt-6">
-        <div>
-          <h3 id="integrations-heading" className="font-display text-3xl text-ivory">
-            Variables e integraciones
-          </h3>
-          <p className="mt-1 text-sm text-mist">
-            Por seguridad, las claves secretas nunca se pegan acá ni en el chat: se cargan cifradas
-            en Cloudflare Pages (Production). Cada tarjeta muestra si está cargada y cómo
-            conseguirla paso a paso.
-          </p>
-        </div>
-
-        <div className="space-y-5">
+                .
+              </li>
+              <li>
+                <strong className="text-ivory">Clientes:</strong> generás un enlace de un solo uso
+                en{" "}
+                <button
+                  type="button"
+                  onClick={() => onNavigate("clients")}
+                  className="text-gold underline underline-offset-2 hover:text-ivory"
+                >
+                  Clientes
+                </button>
+                .
+              </li>
+            </ul>
+          </section>
+        </>
+      ) : (
+        /* Variables e integraciones con tutorial paso a paso */
+        <section aria-labelledby="integrations-heading" className="space-y-5">
           {INTEGRATION_GUIDES.map((guide) => {
             const automation = guide.badgeChannel
               ? setupStatus.automations.find((a) => a.channel === guide.badgeChannel)
@@ -243,41 +266,8 @@ export function AdminSetupPanel({
               />
             );
           })}
-        </div>
-      </section>
-
-      {/* 4. Recuperación de acceso sin correo */}
-      <section aria-labelledby="recovery-heading" className="border-l-2 border-gold/70 bg-surface/60 px-5 py-4 text-sm">
-        <h3 id="recovery-heading" className="font-display text-2xl text-ivory">
-          Recuperación de acceso sin correo automático
-        </h3>
-        <ul className="mt-2 list-disc space-y-1.5 pl-5 text-mist">
-          <li>
-            <strong className="text-ivory">Tu acceso:</strong> entrás siempre con tu cuenta de
-            Google. Los permisos e invitaciones se administran desde{" "}
-            <button
-              type="button"
-              onClick={() => onNavigate("access")}
-              className="text-gold underline underline-offset-2 hover:text-ivory"
-            >
-              Accesos
-            </button>
-            .
-          </li>
-          <li>
-            <strong className="text-ivory">Clientes:</strong> si alguien pierde su dispositivo, le
-            generás un enlace de un solo uso desde{" "}
-            <button
-              type="button"
-              onClick={() => onNavigate("clients")}
-              className="text-gold underline underline-offset-2 hover:text-ivory"
-            >
-              Clientes
-            </button>
-            .
-          </li>
-        </ul>
-      </section>
+        </section>
+      )}
     </div>
   );
 }
